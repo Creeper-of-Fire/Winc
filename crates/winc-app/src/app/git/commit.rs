@@ -1134,6 +1134,16 @@ impl App {
             .map(|(_, item)| item)
     }
 
+    /// 活动栏底部那个开关的位置：显示或隐藏 Git 面板。
+    ///
+    /// 它不是侧栏视图的入口，所以不在 [`Self::activity_items`] 里：它贴在活动栏下沿，与上面
+    /// 那组从上往下排的图标相反。没有该开关时（Git 模块没开、目录不在仓库里，或者日志放在
+    /// 编辑区而不是面板里）为 `None`。
+    pub(crate) fn activity_panel_button(&self) -> Option<Rect> {
+        (self.panels.activity_bar.visible && self.git_panel_button())
+            .then(|| crate::layout::activity_panel_button(self.layout.activity_bar))
+    }
+
     /// 「提交」视图图标角上的改动文件数；没有改动、还没读到状态时为 `None`。
     pub(crate) fn commit_count_text(&self) -> Option<String> {
         let n = self.git.status.as_ref()?.entries.len();

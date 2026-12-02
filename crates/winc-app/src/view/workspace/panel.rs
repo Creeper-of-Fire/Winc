@@ -1211,6 +1211,15 @@ pub(in crate::view) fn tooltip(app: &App) -> Option<(Rect, String)> {
             };
             Some((rect, label))
         }
+        Hover::ActivityBarPanel => {
+            let rect = app.activity_panel_button()?;
+            let label = if app.git_panel_shown() {
+                t!("git-panel-hide")
+            } else {
+                t!("git-panel-show")
+            };
+            Some((rect, with_key(label, Some(Action::GitShowLog))))
+        }
         Hover::Panel(PanelButton::Tool(tool)) => {
             let parts = app.panel_parts();
             let rect = parts.tools.iter().find(|(_, t)| *t == tool)?.0;

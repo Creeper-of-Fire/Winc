@@ -97,6 +97,8 @@ pub enum Hover {
     TreeMore,
     /// 活动栏里的一个图标按钮。
     ActivityBar(SidebarView),
+    /// 活动栏底部那个开关（显示或隐藏 Git 面板）。
+    ActivityBarPanel,
     /// 搜索面板中的按钮。
     Panel(PanelButton),
     /// 搜索结果的行序号。
@@ -197,6 +199,7 @@ impl Hover {
                 | Hover::Browser
                 | Hover::RunFile
                 | Hover::ActivityBar(_)
+                | Hover::ActivityBarPanel
                 | Hover::Outline(OutlineTarget::FoldAll)
                 | Hover::MarkdownToc(preview::markdown::TocTarget::Pin)
                 | Hover::MarkdownInsert(..)
