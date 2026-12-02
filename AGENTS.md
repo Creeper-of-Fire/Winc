@@ -31,7 +31,13 @@ winc 默认会写用户目录（配置在 `%APPDATA%\winc\config.json`，状态�
 
 ## 分支
 
-- `winc-custom` 是我们的主线，`origin` 上有同名分支；`dev` 跟着 `upstream/dev`
+- `winc-custom` 是我们的主线，也是 `origin` 上唯一的分支，也是 fork 的默认分支；本地也不再留
+  `dev` 分支，上游的进展直接看 `upstream/dev`
+- 远端只保留 `winc-custom`：`dev`、`main`、`cla-signatures` 都是 fork 时复制来的上游快照，删掉不影响
+  上游的 CLA 流程（签名记在**上游**仓库的 `cla-signatures` 分支上，fork 里的那份 workflow 有
+  `github.repository == 'DEEIX-AI/Winc'` 的限制，永远不执行）
+- 删掉 `origin/dev` 也堵住了误操作入口：GitHub 网页上的 Compare/Sync 功能作用对象正是 `dev`，
+  在 GitHub 网页上点 merge 曾经误操作过一次
 - **同步上游只走 rebase，不要 merge**（在 GitHub 网页上点 merge 曾经误操作过一次）：
 
   ```bash
