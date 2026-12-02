@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::app::Hover;
+use crate::icons;
 use crate::layout::SidebarView;
 use crate::theme::RADIUS_SELECTION;
 
@@ -47,6 +48,18 @@ pub(in crate::view) fn draw_activity_bar(app: &App, frame: &mut Frame<'_>) {
         if item.view == SidebarView::Commit && app.commit_count_text().is_some() {
             draw_change_dot(frame, p, rect, bar);
         }
+    }
+
+    // 底部那个开关：显示或隐藏 Git 面板。它贴在活动栏下沿，与上面那组从上往下排的图标相反。
+    if let Some(rect) = app.activity_panel_button() {
+        let active = app.git_panel_shown();
+        let hovered = app.pointer.hover == Hover::ActivityBarPanel;
+        if active || hovered {
+            let color = if active { p.accent } else { p.text_muted };
+            frame.rect_clipped(rect, RADIUS_SELECTION, color.alpha(color.a * 0.12), bar);
+        }
+        let color = if active { p.text } else { p.text_muted };
+        icons::history(frame, center(rect), color, bar);
     }
 }
 

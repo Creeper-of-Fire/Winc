@@ -95,3 +95,15 @@ pub fn activity_items(
         })
         .collect()
 }
+
+/// 活动栏底部那个开关的位置：贴着活动栏的下沿，与上面那组从上往下排的图标相反。
+///
+/// 活动栏下沿就是状态栏的上沿。按钮离下沿留 [`ACTIVITY_TOP`]，与上面那组离顶边的距离一致。
+pub fn activity_panel_button(bar: Rect) -> Rect {
+    Rect::new(
+        bar.x + (bar.w - ACTIVITY_ICON) / 2.0,
+        bar.bottom() - ACTIVITY_TOP - ACTIVITY_ICON,
+        ACTIVITY_ICON,
+        ACTIVITY_ICON,
+    )
+}

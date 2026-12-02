@@ -301,6 +301,7 @@ impl App {
             Target::TreeTool(tool) => Hover::TreeTool(tool),
             Target::ProjectName => Hover::ProjectName,
             Target::ActivityBar(view) => Hover::ActivityBar(view),
+            Target::ActivityBarPanel => Hover::ActivityBarPanel,
             Target::NewTab => Hover::NewTab,
             Target::TabList => Hover::TabList,
             Target::Preview(mode) => Hover::Preview(mode),
@@ -424,6 +425,13 @@ impl App {
         // 活动栏在侧栏左边，是独立的一列：先于侧栏、文件树和编辑区判断。
         if let Some(item) = self.activity_item_at(x, y) {
             return Target::ActivityBar(item.view);
+        }
+        // 活动栏底部那个开关（显示或隐藏 Git 面板）：贴在活动栏下沿。
+        if self
+            .activity_panel_button()
+            .is_some_and(|rect| rect.contains(x, y))
+        {
+            return Target::ActivityBarPanel;
         }
         // 最大化的 Git 面板盖住了编辑区：编辑区里的补全、选区工具、改动卡片和冲突按钮在面板下面，
         // 不响应；提示条、快速打开面板和查找对话框仍在面板上面。
@@ -1403,6 +1411,8 @@ pub(super) enum Target {
     ProjectName,
     /// 活动栏里的一个图标按钮，参数为对应的侧栏视图。
     ActivityBar(crate::layout::SidebarView),
+    /// 活动栏底部那个开关：显示或隐藏 Git 面板。
+    ActivityBarPanel,
     NewTab,
     /// 标签栏无法容纳全部标签时显示在最右端的「⌄」。
     TabList,

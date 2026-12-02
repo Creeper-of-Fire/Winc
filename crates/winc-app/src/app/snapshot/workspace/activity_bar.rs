@@ -4,6 +4,7 @@
 use super::*;
 
 use crate::keymap::Action;
+use crate::layout::ACTIVITY_TOP;
 use crate::layout::SidebarView;
 
 /// 活动栏上各个图标的位置。
@@ -411,6 +412,70 @@ fn shoot_sidebar_join_frames() {
         app.frame.renderer = Some(renderer);
         shoot(&mut app, &format!("activity-bar-join-{shown}"));
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 活动栏底部有 Git 面板开关：贴着下沿，和上面那组从上往下排的图标相反。
+#[test]
+fn the_git_panel_button_sits_at_the_bottom_of_the_activity_bar() {
+    let dir = sample_folder("activity-bar-panel");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    app.config.git_enabled = Some(true);
+    paint(&mut app);
+    // 临时目录不是仓库，扫描会清掉仓库根：设上它，好让「在仓库里」的判断成立。
+    app.git.root = Some(dir.clone());
+    // 日志默认放在编辑区而不是面板里；这个开关只在面板模式下出现。
+    app.git.panel.docked = true;
+
+    let bar = app.layout.activity_bar;
+    assert!(app.git_enabled(), "Git 模块没开");
+    assert!(app.git.root.is_some(), "仓库根没了");
+    assert!(app.git.panel.docked, "日志不在面板里");
+    assert!(app.panels.activity_bar.visible, "活动栏没显示");
+    let button = app
+        .activity_panel_button()
+        .expect("活动栏底部没有 Git 面板开关");
+
+    // 贴着活动栏下沿，离下沿留 ACTIVITY_TOP，与上面那组离顶边的距离一致。
+    assert_eq!(button.bottom() + ACTIVITY_TOP, bar.bottom());
+    if let Some((last, _)) = app.activity_items().last() {
+        assert!(button.y > last.bottom(), "面板开关没有排在图标下面");
+    }
+
+    // 点得中。
+    let (x, y) = (button.x + 4.0, button.y + 4.0);
+    app.on_mouse_move(x, y);
+    assert_eq!(
+        app.pointer.hover,
+        Hover::ActivityBarPanel,
+        "点不中活动栏底部的开关"
+    );
+}
+
+/// 不在仓库里时，活动栏底部没有 Git 面板开关。
+#[test]
+fn there_is_no_git_panel_button_outside_a_repository() {
+    let dir = sample_folder("activity-bar-panel-none");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    paint(&mut app);
+
+    assert!(
+        app.activity_panel_button().is_none(),
+        "不在仓库里也有 Git 面板开关"
+    );
+}
+
+/// 截图：活动栏底部的 Git 面板开关。
+#[test]
+#[ignore = "截图，手动运行"]
+fn shoot_activity_bar_panel_button() {
+    let dir = sample_folder("activity-bar-panel-shot");
+    let mut app = app_with(&dir.join("short.rs"), false);
+    app.config.git_enabled = Some(true);
+    paint(&mut app);
+    app.git.root = Some(dir.clone());
+    app.git.panel.docked = true;
+    shoot(&mut app, "activity-bar-panel-button");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

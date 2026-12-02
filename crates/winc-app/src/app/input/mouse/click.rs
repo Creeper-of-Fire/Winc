@@ -340,6 +340,7 @@ impl App {
             Target::TreeMore => self.open_tree_tools_menu(),
             Target::ProjectName => self.open_project_menu(),
             Target::ActivityBar(view) => self.press_activity_bar(view),
+            Target::ActivityBarPanel => self.click_git_panel_button(),
             Target::NewTab => self.press_new_tab(),
             Target::TabList => self.open_tab_list_menu(),
             Target::Preview(mode) => self.choose_preview_mode(mode),
