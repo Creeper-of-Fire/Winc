@@ -66,6 +66,22 @@ impl Default for Sidebar {
     }
 }
 
+/// 活动栏的界面状态：是否显示。
+///
+/// 活动栏常驻在窗口最左侧，图标是各个侧栏视图的入口；侧栏收起时它仍在，因此每个视图都有
+/// 一个不依赖侧栏展开的入口。隐藏它之后侧栏占满左侧，编辑区更宽。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActivityBar {
+    /// 活动栏是否显示。
+    pub(in crate::app) visible: bool,
+}
+
+impl Default for ActivityBar {
+    fn default() -> Self {
+        Self { visible: true }
+    }
+}
+
 /// 与磁盘的同步：目录的监视，以及文件在后台的读取、保存和改动。
 pub(crate) struct DiskState {
     /// 已打开目录的文件监视器；目录内的文件被外部修改时发出通知。
@@ -121,6 +137,8 @@ pub(crate) struct Panels {
     pub tree: workspace::tree::TreeState,
     /// 侧栏的界面状态。
     pub sidebar: workspace::Sidebar,
+    /// 活动栏的界面状态。
+    pub activity_bar: workspace::ActivityBar,
     /// 文件树中正在重命名的项及其输入框；没有时为 `None`。
     pub name_input: Option<NameInput>,
     /// 从文件管理器等来源拖动文件经过窗口时的放置位置；未在拖动时为 `None`。

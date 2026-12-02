@@ -369,10 +369,11 @@ impl GlobalSearch {
 }
 
 impl App {
-    /// 返回侧栏中顶栏以下的区域，搜索面板绘制在这里。
+    /// 返回侧栏中项目名行以下的区域，搜索面板绘制在这里。
     pub(crate) fn panel_rect(&self) -> Rect {
         let s = self.layout.sidebar;
-        Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0))
+        let top = self.layout.sidebar_header.bottom();
+        Rect::new(s.x, top, s.w, (s.bottom() - top).max(0.0))
     }
 
     /// 返回搜索面板各部分的布局。
@@ -480,6 +481,28 @@ impl App {
         self.request_redraw();
     }
 
+    /// 点活动栏里的一个图标。
+    ///
+    /// 活动栏常驻，所以这里不需要先展开侧栏：点哪个图标就切到哪个视图并展开侧栏。已经在那个
+    /// 视图上时再点一次收起侧栏，和 VS Code 的活动栏一致。
+    ///
+    /// 收起时焦点回到编辑区（焦点在终端里时保持不变），否则焦点会留在看不见的侧栏里。
+    pub(in crate::app) fn press_activity_bar(&mut self, view: SidebarView) {
+        if self.panels.sidebar.view == view && self.panels.sidebar.visible {
+            self.set_sidebar(false);
+            if !self.focus.in_terminal() {
+                self.focus = Focus::Editor;
+            }
+            self.request_redraw();
+            return;
+        }
+
+        match view {
+            SidebarView::Files => self.show_files(),
+            SidebarView::Search => self.show_global_search(false, None),
+            SidebarView::Commit => self.show_commit(),
+        }
+    }
     /// 把侧栏切换到搜索面板，并把焦点放进查找输入框（`⇧⌘F` / `⇧⌘H`）。
     ///
     /// 焦点在编辑区、有合适的选区（没有选区时为光标所在的词）时，用它作为查找内容（见

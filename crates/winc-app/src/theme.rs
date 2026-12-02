@@ -754,6 +754,8 @@ pub const TOGGLE_W: f32 = 26.0;
 pub const BUTTON_GAP: f32 = 2.0;
 
 // 圆角半径（逻辑像素）
+/// 分段控件里相邻两段之间的缝：选中一段凸起时与旁边一段分开，不贴在一起。
+pub const SEGMENT_SPACING: f32 = 2.0;
 /// 列表行和按钮的圆角半径。
 pub const RADIUS_ROW: f32 = 6.0;
 /// 标签的圆角半径，与侧栏分段控件的底槽相同。
@@ -939,11 +941,6 @@ pub const TRAFFIC_LIGHTS_END: f32 = if cfg!(target_os = "macos") {
 } else {
     0.0
 };
-/// 红绿灯与右侧第一个图标之间的距离（逻辑像素，按两者可见的边缘计算）。
-///
-/// 与顶栏上并排的两个图标之间的距离相同：14 宽的图标在 `BUTTON` 宽的按钮里两侧各留 7，
-/// 加上按钮间的 `BUTTON_GAP`，共 16。
-pub const LIGHTS_GAP: f32 = (BUTTON - 14.0) + BUTTON_GAP;
 
 #[cfg(test)]
 mod tests;

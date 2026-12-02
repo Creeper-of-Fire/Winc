@@ -7,19 +7,16 @@ impl App {
     /// 返回侧栏顶部切换按钮、搜索面板和大纲（含编辑区右侧的大纲）中的悬停目标；不在这些位置
     /// 时返回 `None`。
     pub(super) fn panel_hover_at(&self, x: f32, y: f32) -> Option<Hover> {
-        let sidebar = self.layout.sidebar;
+        let sidebar = self.layout.sidebar_visible;
         if self.outline_tab_shown() && self.layout.outline.contains(x, y) {
             return Some(hit(&self.hits.outline, x, y).map_or(Hover::None, Hover::Outline));
         }
 
         let spilled = self.in_commit_overflow(x, y) || self.in_result_overflow(x, y);
-        if sidebar.right() <= 0.0 || !(sidebar.contains(x, y) || spilled) {
+        if sidebar.w <= 0.0 || !(sidebar.contains(x, y) || spilled) {
             return None;
         }
 
-        if let Some(view) = hit(&self.sidebar_tabs(), x, y) {
-            return Some(Hover::ViewTab(view));
-        }
         // 第二行的项目和分支，三个视图都一样。
         if self.hits.project.contains(x, y) {
             return Some(Hover::ProjectName);
@@ -343,27 +340,17 @@ impl App {
 
     /// 是否已处理对侧栏顶部切换按钮、搜索面板或大纲（含编辑区右侧的大纲）的点击。
     pub(super) fn click_panel(&mut self, x: f32, y: f32) -> bool {
-        let sidebar = self.layout.sidebar;
+        let sidebar = self.layout.sidebar_visible;
         if self.outline_tab_shown() && self.layout.outline.contains(x, y) {
             self.click_outline(x, y);
             return true;
         }
 
         let spilled = self.in_commit_overflow(x, y) || self.in_result_overflow(x, y);
-        if sidebar.right() <= 0.0 || !(sidebar.contains(x, y) || spilled) {
+        if sidebar.w <= 0.0 || !(sidebar.contains(x, y) || spilled) {
             return false;
         }
 
-        // 点击切换按钮：已在该页时也把焦点交给它（文件树或搜索输入框）。
-        if let Some(view) = hit(&self.sidebar_tabs(), x, y) {
-            match view {
-                SidebarView::Files => self.show_files(),
-                SidebarView::Search => self.show_global_search(false, None),
-                SidebarView::Commit => self.show_commit(),
-            }
-
-            return true;
-        }
         if self.hits.project.contains(x, y) {
             self.open_project_menu();
             return true;

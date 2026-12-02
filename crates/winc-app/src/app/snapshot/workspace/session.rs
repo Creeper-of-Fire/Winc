@@ -62,7 +62,8 @@ fn a_file_dropped_on_the_start_page_opens_without_its_folder() {
     assert_eq!(app.focus, Focus::Editor);
     paint(&mut app);
     assert!(app.hits.start.is_empty());
-    assert!(app.layout.sidebar.right() <= 0.0);
+    // 侧栏仍然收起：活动栏在左侧常驻，侧栏收起后停在活动栏右边，不在窗口里。
+    assert!(!app.sidebar_open());
 
     // 拖进目录才打开目录，刚才的文件留在标签里。
     app.open_path(&dir);

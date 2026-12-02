@@ -3,6 +3,7 @@
 
 use super::*;
 
+mod activity_bar;
 mod chosen;
 pub(super) mod folders;
 #[cfg(unix)]

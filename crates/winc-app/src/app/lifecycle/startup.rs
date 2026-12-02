@@ -152,6 +152,7 @@ impl App {
                     visible: panel_visible,
                     ..Default::default()
                 },
+                activity_bar: workspace::ActivityBar::default(),
                 file_hover: None,
                 dragged_in: None,
                 name_input: None,

@@ -98,7 +98,6 @@ impl App {
     pub(in crate::app) fn caption_controls(&self) -> Vec<cpui_render::Rect> {
         let l = &self.layout;
         let mut client = vec![
-            l.sidebar_button,
             l.terminal_divider,
             l.other_terminal_divider,
             l.split_divider,
@@ -113,7 +112,7 @@ impl App {
         client.extend(self.tab_bar_controls());
         client.extend(self.background_tab_controls());
         client.extend(self.pane_divider_grips());
-        client.extend(self.sidebar_tabs().iter().map(|(r, _)| *r));
+        client.extend(self.activity_items().iter().map(|(r, _)| *r));
         client.extend(self.hits.tree_tools.iter().map(|(r, _)| *r));
         client.extend(self.hits.terminal.iter().map(|(r, _)| *r));
         client.extend(self.hits.terminal_groups.iter().flatten().map(|(r, _)| *r));
@@ -295,7 +294,7 @@ impl App {
             Target::Splitter => Hover::Splitter,
             Target::TreeTool(tool) => Hover::TreeTool(tool),
             Target::ProjectName => Hover::ProjectName,
-            Target::SidebarButton => Hover::SidebarButton,
+            Target::ActivityBar(view) => Hover::ActivityBar(view),
             Target::NewTab => Hover::NewTab,
             Target::TabList => Hover::TabList,
             Target::Preview(mode) => Hover::Preview(mode),
@@ -424,6 +423,10 @@ impl App {
         if let Some(control) = self.window_control_at(x, y) {
             return Target::WindowControl(control);
         }
+        // 活动栏在侧栏左边，是独立的一列：先于侧栏、文件树和编辑区判断。
+        if let Some(item) = self.activity_item_at(x, y) {
+            return Target::ActivityBar(item.view);
+        }
         // 最大化的 Git 面板盖住了编辑区：编辑区里的补全、选区工具、改动卡片和冲突按钮在面板下面，
         // 不响应；提示条、快速打开面板和查找对话框仍在面板上面。
         let under_panel = self.git.panel.full && self.in_git_panel(x, y);
@@ -521,7 +524,9 @@ impl App {
         if let Some(target) = self.git_panel_target(x, y) {
             return target;
         }
-        if self.hits.tree_more.is_some_and(|more| more.contains(x, y)) {
+        if self.hits.tree_more.is_some_and(|more| more.contains(x, y))
+            && self.layout.sidebar_visible.contains(x, y)
+        {
             return Target::TreeMore;
         }
         // 搜索结果、改动列表的滚动条位于行的右端，先于行判断。显示全名的那一行覆盖在滚动条
@@ -567,14 +572,14 @@ impl App {
         if self.on_sidebar_splitter(x, y) {
             return Target::Splitter;
         }
-        if let Some(tool) = hit(&self.hits.tree_tools, x, y) {
+        // 侧栏的部件只在它露着的地方响应：编辑区滑过来盖住侧栏之后，被盖住的部分属于编辑区。
+        if let Some(tool) = hit(&self.hits.tree_tools, x, y)
+            && self.layout.sidebar_visible.contains(x, y)
+        {
             return Target::TreeTool(tool);
         }
-        if self.hits.project.contains(x, y) {
+        if self.hits.project.contains(x, y) && self.layout.sidebar_visible.contains(x, y) {
             return Target::ProjectName;
-        }
-        if l.sidebar_button.contains(x, y) {
-            return Target::SidebarButton;
         }
         if self.tabs.new_tab.contains(x, y) {
             return Target::NewTab;
@@ -694,7 +699,9 @@ impl App {
                 None => Target::Terminal,
             };
         }
-        if l.tree.contains(x, y) || self.in_tree_overflow(x, y) {
+        if self.layout.sidebar_visible.intersect(l.tree).contains(x, y)
+            || self.in_tree_overflow(x, y)
+        {
             return Target::Tree(self.tree_row_at(y));
         }
         if let Some(action) = hit(&self.hits.placeholder, x, y) {
@@ -905,13 +912,17 @@ impl App {
         if self.panels.sidebar.visible && tree.contains(x, y) {
             let rows = self.editor.workspace.as_ref().map_or(0, |w| w.rows().len());
             let content = (rows as f32 + 1.0) * TREE_ROW;
+            // 侧栏被编辑区盖住的部分不再响应：滚动条也在那一侧。
+            let visible = self.layout.sidebar_visible;
 
             if x >= tree.right() - SCROLLBAR_HIT
+                && visible.contains(x, y)
                 && let Some(thumb) = scrollbar_thumb(tree, self.panels.tree.scroll, content)
             {
                 return Some((Scrollbar::Tree, grab(y, thumb.y, thumb.h)));
             }
             if y >= tree.bottom() - SCROLLBAR_HIT
+                && visible.contains(x, y)
                 && let Some(thumb) =
                     hscrollbar_thumb(tree, self.panels.tree.scroll_x, self.panels.tree.content_w)
             {
@@ -1149,7 +1160,8 @@ pub(super) enum Target {
     Splitter,
     TreeTool(crate::layout::TreeTool),
     ProjectName,
-    SidebarButton,
+    /// 活动栏里的一个图标按钮，参数为对应的侧栏视图。
+    ActivityBar(crate::layout::SidebarView),
     NewTab,
     /// 标签栏无法容纳全部标签时显示在最右端的「⌄」。
     TabList,

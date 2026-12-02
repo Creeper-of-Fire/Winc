@@ -290,6 +290,8 @@ pub enum Action {
     FocusSidebar,
     ShowFiles,
     ShowOutline,
+    /// 显示或隐藏活动栏（窗口最左侧一列图标）。
+    ToggleActivityBar,
     IncreaseFontSize,
     DecreaseFontSize,
     ResetFontSize,
