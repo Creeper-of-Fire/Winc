@@ -23,15 +23,13 @@ use crate::theme::SCROLLBAR_HIT;
 
 /// 绘制侧栏：
 ///
-/// - 顶栏（窗口按钮和侧栏开关右边）：视图切换图标（文件、搜索、提交），见
-///   [`panel::draw_view_tabs`]；
+/// - 视图的入口在活动栏上：活动栏常驻，侧栏收起时也在，因此每个视图都有一个不依赖侧栏
+///   展开的入口。
 /// - 第二行：左边是项目和分支的上下文栏（[`draw_context_bar`]，三个视图都一样），
 ///   右端是当前视图的工具按钮；
 /// - 下面是当前视图：文件树（底部是可以展开的大纲，见 [`outline::draw_outline`]）、全局搜索
 ///   面板或提交视图。
 pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
-    panel::draw_view_tabs(app, frame);
-
     if app.panels.sidebar.view == SidebarView::Search {
         let right = if app.editor.workspace.is_some() {
             app.panel_parts().tools[0].0.x - 4.0
@@ -949,6 +947,11 @@ fn tree_entry_color(app: &App, entry: &Entry) -> Color {
     }
 }
 
+/// 侧栏是否完整露着：收起动画中编辑区盖住了它，放不下的名字不该浮到编辑区上方。
+fn sidebar_fully_shown(app: &App) -> bool {
+    app.layout.sidebar_visible.right() >= app.layout.tree.right()
+}
+
 /// 返回鼠标所在的文件树行在名称放不下时，于编辑区上方继续绘制的那一段：矩形和该行的行号。
 ///
 /// 不需要接续绘制时返回 `None`。
@@ -977,13 +980,21 @@ pub(in crate::view) fn tree_overflow(app: &App, frame: &mut Frame<'_>) -> Option
         return None;
     }
 
-    let right = (end + 8.0).min(app.layout.window.right() - 8.0);
+    // 侧栏没有完整露着时，名字无处可接：让它留在被编辑区盖住的那一半里。
+    let right = if sidebar_fully_shown(app) {
+        (end + 8.0).min(app.layout.window.right() - 8.0)
+    } else {
+        tree.right()
+    };
     let rect = Rect::new(tree.right(), row.y + 1.0, right - tree.right(), row.h - 2.0);
     (rect.w > 0.0 && app.mouse().0 < rect.right()).then_some((rect, index))
 }
 
 /// 在编辑区上方继续绘制放不下的文件名：底色和文本都与文件树中的那一行连成一体。
 pub(in crate::view) fn draw_tree_overflow(app: &App, frame: &mut Frame<'_>) {
+    if !sidebar_fully_shown(app) {
+        return;
+    }
     let (Some((rect, index)), Some(ws)) = (app.panels.tree.overflow, &app.editor.workspace) else {
         return;
     };
@@ -998,6 +1009,9 @@ pub(in crate::view) fn draw_tree_overflow(app: &App, frame: &mut Frame<'_>) {
 pub(in crate::view) fn draw_tree_overflow_closing(app: &App, frame: &mut Frame<'_>) {
     // 文件树不在显示时不画：动画途中隐藏了侧栏或切换到其他视图。
     if !app.sidebar_open() || app.panels.sidebar.view != SidebarView::Files {
+        return;
+    }
+    if !sidebar_fully_shown(app) {
         return;
     }
     let Some(ws) = &app.editor.workspace else {
@@ -1384,15 +1398,4 @@ pub(in crate::view) fn fold_chain(
         }
     }
     lay_out(&keep)
-}
-
-/// 绘制侧栏开关按钮；侧栏展开时图标显示为展开状态。
-pub(in crate::view) fn draw_sidebar_button(app: &App, frame: &mut Frame<'_>) {
-    let p = &*app.palette;
-    let button = app.layout.sidebar_button;
-    let open = app.sidebar_open();
-
-    let hovered = app.pointer.hover == Hover::SidebarButton;
-    draw_button(frame, p, button, app.layout.window, hovered, false);
-    icons::sidebar(frame, center(button), open, p.text_muted, button);
 }

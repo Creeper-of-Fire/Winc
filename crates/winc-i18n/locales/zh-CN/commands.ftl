@@ -426,5 +426,6 @@ cmd-group-edit = 编辑
 cmd-group-find = 查找
 cmd-group-tree = 文件树
 cmd-group-view = 视图
+cmd-toggle-activity-bar = 显示或隐藏活动栏
 
 cmd-clear-recent = 清空最近列表

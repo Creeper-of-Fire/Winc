@@ -25,7 +25,6 @@ pub enum Hover {
     /// 选择面板里的一个按钮。
     PickerPart(PickerPart),
     ProjectName,
-    SidebarButton,
     NewTab,
     /// 标签栏无法容纳全部标签时显示在最右端的「⌄」，用于列出全部标签。
     TabList,
@@ -92,8 +91,8 @@ pub enum Hover {
     TreeTool(TreeTool),
     /// 文件树工具栏收起后的「⋯」按钮。
     TreeMore,
-    /// 侧栏顶部的「文件」「搜索」切换按钮。
-    ViewTab(SidebarView),
+    /// 活动栏里的一个图标按钮。
+    ActivityBar(SidebarView),
     /// 搜索面板中的按钮。
     Panel(PanelButton),
     /// 搜索结果的行序号。
@@ -182,13 +181,12 @@ impl Hover {
                         | git::panel::PanelHit::Hide
                 )
                 | Hover::Commit(CommitTarget::Generate)
-                | Hover::SidebarButton
                 | Hover::Tab(..)
                 | Hover::TabList
                 | Hover::Preview(_)
                 | Hover::Browser
                 | Hover::RunFile
-                | Hover::ViewTab(_)
+                | Hover::ActivityBar(_)
                 | Hover::Outline(OutlineTarget::FoldAll)
                 | Hover::MarkdownToc(preview::markdown::TocTarget::Pin)
                 | Hover::MarkdownInsert(..)

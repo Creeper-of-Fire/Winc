@@ -428,6 +428,7 @@ impl App {
             picker_rows,
             self.gutter_width(),
             status_height,
+            self.panels.activity_bar.visible,
         );
         // 缩略图的行高取整到物理像素，行与行之间不出现半个像素的接缝；至少两个物理像素，微缩
         // 字形才有笔画可见。

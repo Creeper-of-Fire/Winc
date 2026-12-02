@@ -577,8 +577,13 @@ impl App {
         if !shown {
             return;
         }
-        // 左右与侧栏、编辑区的卡片对齐：窗口两侧各留 `ISLAND_MARGIN`。
-        let (left, right) = (ISLAND_MARGIN, l.window.right() - ISLAND_MARGIN);
+        // 左右与侧栏、编辑区的卡片对齐：左边是活动栏的右缘（没有活动栏时是窗口留白），
+        // 右边离窗口边缘留 `ISLAND_MARGIN`。
+        //
+        // 活动栏常驻在左侧，它占的那一条也算被占用的：面板从它右边开始，才占得满这一整条
+        // 宽度，不会被活动栏切掉一截。
+        let left = l.activity_bar.right().max(ISLAND_MARGIN);
+        let right = l.window.right() - ISLAND_MARGIN;
         let bottom = l.editor.bottom();
         if full {
             let top = l.top_bar.bottom();

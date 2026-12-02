@@ -232,6 +232,7 @@ impl Action {
             FocusSidebar => t!("cmd-focus-sidebar"),
             ShowFiles => t!("cmd-show-files"),
             ShowOutline => t!("cmd-show-outline"),
+            ToggleActivityBar => t!("cmd-toggle-activity-bar"),
             IncreaseFontSize => t!("cmd-increase-font-size"),
             DecreaseFontSize => t!("cmd-decrease-font-size"),
             ResetFontSize => t!("cmd-reset-font-size"),

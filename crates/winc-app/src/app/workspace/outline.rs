@@ -271,7 +271,7 @@ impl App {
         if self.outline_on_right() {
             return o.w > 0.0 && o.h > OUTLINE_HEADER;
         }
-        self.layout.sidebar.right() > 0.0 && o.h > OUTLINE_HEADER
+        self.layout.sidebar_visible.w > 0.0 && o.h > OUTLINE_HEADER
     }
 
     /// 设置中大纲放在编辑区右侧（`editor.outlinePosition`）；大纲关着时同样这样回答。

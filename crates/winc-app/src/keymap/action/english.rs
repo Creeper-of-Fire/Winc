@@ -8,6 +8,7 @@ impl Action {
         use Action::*;
         match self {
             ShowCommands => "Show All Commands",
+            ToggleActivityBar => "Toggle Activity Bar",
             QuickOpen => "Go to File",
             GoToSymbol => "Go to Symbol in Editor",
             GoToLine => "Go to Line",

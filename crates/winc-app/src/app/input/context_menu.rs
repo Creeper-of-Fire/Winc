@@ -105,6 +105,10 @@ pub enum MenuButton {
 pub enum MenuCommand {
     NewFile,
     NewFolder,
+    /// 隐藏活动栏（窗口最左侧一列图标）。
+    HideActivityBar,
+    /// 切换到某个侧栏视图，参数为该视图。
+    ActivityView(crate::layout::SidebarView),
     /// 把一个目录加为窗口的附加目录。
     AddFolder,
     /// 从窗口中移除附加的目录，不改动磁盘上的内容。
@@ -817,6 +821,8 @@ impl MenuCommand {
                 .get(i)
                 .map_or("", |&choice| crate::layout::right_click_label(choice)),
             MenuCommand::NewWorktree => t!("menu-new-worktree"),
+            MenuCommand::HideActivityBar => t!("menu-hide-activity-bar"),
+            MenuCommand::ActivityView(view) => view.title(),
             MenuCommand::LocationThisWindow => t!("git-location-this-window"),
             MenuCommand::LocationNewWindow => t!("git-location-new-window"),
             MenuCommand::LocationMerge => t!("git-branch-merge-into-current"),
@@ -1406,6 +1412,8 @@ pub enum MenuTarget {
     SearchResult(PathBuf, Option<usize>),
     /// 状态栏路径一段的目录菜单（没有系统菜单时，各行是文件和目录，见 `PopupRow::Entry`）。
     Folder,
+    /// 活动栏中的一个图标。
+    ActivityBar(crate::layout::SidebarView),
 }
 
 /// 菜单中的一行：一条命令（带是否可用），分隔线，或悬停时展开的子菜单。

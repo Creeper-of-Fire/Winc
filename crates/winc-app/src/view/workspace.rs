@@ -1,7 +1,9 @@
-//! 打开的目录和文件的绘制：侧栏（项目和分支、工具栏、文件树）、全局搜索面板、标签栏、开始页。
+//! 打开的目录和文件的绘制：活动栏、侧栏（项目和分支、工具栏、文件树）、全局搜索面板、标签栏、
+//! 开始页。
 
 use super::*;
 
+pub(super) mod activity_bar;
 mod no_folder;
 pub(super) mod outline;
 pub(super) mod panel;

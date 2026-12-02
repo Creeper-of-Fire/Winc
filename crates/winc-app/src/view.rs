@@ -49,15 +49,14 @@ use fields::*;
 use overlays::{draw_conflict, draw_goto, draw_notice_stack, draw_picker, draw_search};
 use status::draw_status;
 use workspace::sidebar::{
-    draw_sidebar, draw_sidebar_button, draw_tree_overflow, draw_tree_overflow_closing,
-    tree_overflow,
+    draw_sidebar, draw_tree_overflow, draw_tree_overflow_closing, tree_overflow,
 };
 use workspace::top_bar::{draw_top_bar, draw_window_controls};
 
 /// 返回本帧的底色矩形：侧栏、顶栏、编辑区的底色，由 [`draw`] 最先绘制。
 ///
 /// `App::declare_base` 事先向渲染器声明，使其随窗口背景色一趟绘制（见 [`Frame::base`]）。
-/// 侧栏收起时其矩形位于窗口之外。
+/// 底色是 surface：壁纸照旧透过卡片显出来。
 pub(crate) fn base(app: &App) -> [(Rect, Color); 3] {
     let (l, p) = (&app.layout, &*app.palette);
     [
@@ -164,8 +163,11 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
 
     app.begin_scrollbars();
 
-    if layout.sidebar.right() > 0.0 {
-        draw_sidebar(app, frame);
+    if layout.sidebar_visible.w > 0.0 {
+        // 侧栏卡片整体向左滑到活动栏底下，只画活动栏右边还露着的那一段：
+        // 卡片本身的形状始终不变。
+        let visible = layout.sidebar_visible;
+        frame.within(visible, |frame| draw_sidebar(app, frame));
     }
     // 本帧没有绘制工具栏（侧栏收起或处于搜索视图）时，收起动画直接结束，不需要额外一帧。
     if app.hits.tree_tools.is_empty() && app.hits.tree_more.is_none() {
@@ -191,16 +193,18 @@ pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
     let git_full = app.git.panel.full && app.git_panel_shown();
     if git_full {
         round_editor_corners(app, frame);
-        if layout.sidebar.right() > 0.0 {
-            round_island(app, frame, layout.sidebar);
-        }
+        round_sidebar(app, frame);
     }
     git::panel::draw_git_panel(app, frame);
-    // 侧栏开关和窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它们下面。
-    draw_sidebar_button(app, frame);
+    // 窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它下面。
     draw_window_controls(app, frame);
     draw_status(app, frame);
     draw_island_corners(app, frame, !covered && !git_full, !git_full);
+    // 活动栏最后画：它是不透明的实心列，遮住滑到它底下的侧栏。
+    //
+    // 放在圆角修整之后，是为了让侧栏的圆角遮罩（用窗口底色盖）落在活动栏之前——否则遮罩会
+    // 画到活动栏上，在侧栏滑动时造成闪动。
+    workspace::activity_bar::draw_activity_bar(app, frame);
     draw_file_drop(app, frame);
     draw_tree_overflow_closing(app, frame);
     draw_tree_overflow(app, frame);
@@ -323,7 +327,7 @@ fn draw_modal(app: &mut App, frame: &mut Frame<'_>) {
     alert::draw(app, frame);
 }
 
-/// 把侧栏、编辑区（以及终端面板）的四角改为圆角。
+/// 把活动栏、侧栏、编辑区（以及终端面板）的四角改为圆角。
 ///
 /// 卡片内容按直角矩形绘制，最后用窗口底色覆盖四角圆弧外侧的部分；之后绘制的浮层不受影响。
 /// `editor`、`sidebar` 为假时不修整编辑区、侧栏：最大化的面板正盖在它上面，它的圆角已在面板
@@ -331,8 +335,8 @@ fn draw_modal(app: &mut App, frame: &mut Frame<'_>) {
 fn draw_island_corners(app: &App, frame: &mut Frame<'_>, editor: bool, sidebar: bool) {
     let l = &app.layout;
 
-    if sidebar && l.sidebar.right() > 0.0 {
-        round_island(app, frame, l.sidebar);
+    if sidebar {
+        round_sidebar(app, frame);
     }
     if editor {
         round_editor_corners(app, frame);
@@ -350,31 +354,44 @@ fn draw_island_corners(app: &App, frame: &mut Frame<'_>, editor: bool, sidebar: 
     }
 }
 
+/// 修整侧栏卡片的四角，见 [`draw_island_corners`]。
+///
+/// 侧栏收起时整块滑到活动栏底下，它的角也一起滑过去：被活动栏盖住的那部分看不见，
+/// 剩下的照常修整。
+fn round_sidebar(app: &App, frame: &mut Frame<'_>) {
+    round_island(app, frame, app.layout.sidebar);
+}
+
 /// 修整编辑区卡片（顶栏那一行连同下面的编辑区）的四角，见 [`draw_island_corners`]。
 fn round_editor_corners(app: &App, frame: &mut Frame<'_>) {
     round_island(app, frame, app.editor_card());
 }
 
 /// 修整卡片 `rect` 的四角，各角的半径见 [`App::island_corners`]。
+fn round_island(app: &App, frame: &mut Frame<'_>, rect: Rect) {
+    let corners = app.island_corners(rect);
+    round_corners(app, frame, rect, corners);
+}
+
+/// 修整卡片 `rect` 的四角，半径由 `corners` 给出（顺序为左上、右上、右下、左下）。
 ///
 /// 半径不同时把卡片分成四块，每块只修整其中的一个角。
-fn round_island(app: &App, frame: &mut Frame<'_>, rect: Rect) {
-    let [tl, tr, br, bl] = app.island_corners(rect);
+fn round_corners(app: &App, frame: &mut Frame<'_>, rect: Rect, corners: [f32; 4]) {
     let bg = app.palette.frame_bg;
-    if tl == tr && tr == br && br == bl {
-        frame.round_surface_corners(rect, tl, bg);
+    if corners.iter().all(|&r| r == corners[0]) {
+        frame.round_surface_corners(rect, corners[0], bg);
         return;
     }
     let hw = rect.w * 0.5;
     let hh = rect.h * 0.5;
     let quads = [
-        (tl, Rect::new(rect.x, rect.y, hw, hh)),
-        (tr, Rect::new(rect.x + hw, rect.y, rect.w - hw, hh)),
+        (corners[0], Rect::new(rect.x, rect.y, hw, hh)),
+        (corners[1], Rect::new(rect.x + hw, rect.y, rect.w - hw, hh)),
         (
-            br,
+            corners[2],
             Rect::new(rect.x + hw, rect.y + hh, rect.w - hw, rect.h - hh),
         ),
-        (bl, Rect::new(rect.x, rect.y + hh, hw, rect.h - hh)),
+        (corners[3], Rect::new(rect.x, rect.y + hh, hw, rect.h - hh)),
     ];
     for (r, clip) in quads {
         if r > 0.0 {
@@ -628,10 +645,11 @@ fn draw_search_field(
     }
 }
 
-/// 侧栏中空列表说明的居中范围（逻辑像素）：顶栏以下的整个侧栏。
+/// 侧栏中空列表说明的居中范围（逻辑像素）：项目名行以下的整个侧栏。
 fn sidebar_span(app: &App) -> Rect {
     let s = app.layout.sidebar;
-    Rect::new(s.x, TOP_BAR_END, s.w, (s.bottom() - TOP_BAR_END).max(0.0))
+    let top = app.layout.sidebar_header.bottom();
+    Rect::new(s.x, top, s.w, (s.bottom() - top).max(0.0))
 }
 
 /// 空状态说明和下面按钮之间的距离（逻辑像素）：比说明的两行之间宽，看得出按钮不是说明的一部分。

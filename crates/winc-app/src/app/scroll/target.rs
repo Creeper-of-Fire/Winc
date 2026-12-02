@@ -165,9 +165,9 @@ impl App {
             ScrollTarget::CommitHistory
         } else if self.outline_shown() && self.outline_list().contains(x, y) {
             ScrollTarget::Outline
-        } else if self.panel_shown() && l.sidebar.contains(x, y) {
+        } else if self.panel_shown() && l.sidebar_visible.contains(x, y) {
             ScrollTarget::Results
-        } else if l.sidebar.contains(x, y) || self.in_tree_overflow(x, y) {
+        } else if l.sidebar_visible.contains(x, y) || self.in_tree_overflow(x, y) {
             ScrollTarget::Tree
         } else if self.log_active() && self.log_parts().details.contains(x, y) {
             ScrollTarget::LogDetails

@@ -115,10 +115,6 @@ fn button_tip(app: &App) -> Option<(Rect, String)> {
             app.hits.tree_more?,
             t!("workspace-tip-more-actions").to_owned(),
         ),
-        Hover::SidebarButton => (
-            app.layout.sidebar_button,
-            crate::layout::with_key(t!("cmd-toggle-sidebar"), Some(Action::ToggleSidebar)),
-        ),
         Hover::Browser => (app.layout.browser, t!("preview-browser-open").to_owned()),
         Hover::RunFile => (
             app.layout.run_file,

@@ -170,6 +170,7 @@ impl Action {
             | FocusSidebar
             | ShowFiles
             | ShowOutline
+            | ToggleActivityBar
             | IncreaseFontSize
             | DecreaseFontSize
             | ResetFontSize

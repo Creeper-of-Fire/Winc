@@ -667,15 +667,9 @@ fn draw_header(app: &mut App, frame: &mut Frame<'_>, card: Rect) {
     let p = &*palette;
     let header = Rect::new(card.x, card.y, card.w, header_height(card));
     let y = card.y + (header.h - TAB_H) / 2.0;
-    // 标签栏与窗口顶栏控件在纵向重叠时才让位：右侧让给窗口按钮，左侧让给侧栏开关。
+    // 标签栏与窗口顶栏控件在纵向重叠时才让位：右侧让给窗口按钮。
     let overlaps_header = |rect: Rect| rect.y < header.bottom() && rect.bottom() > header.y;
-    let toggle = app.layout.sidebar_button;
-    let tab_start = card.x + tab_inset(card);
-    let left = if overlaps_header(toggle) && toggle.right() > card.x {
-        tab_start.max(toggle.right() + TAB_GAP)
-    } else {
-        tab_start
-    };
+    let left = card.x + tab_inset(card);
     let controls = app.layout.controls;
     let end = if controls.w > 0.0 && overlaps_header(controls) && controls.x < header.right() {
         controls.x - TAB_GAP

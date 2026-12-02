@@ -653,6 +653,11 @@ impl App {
                     self.run_tree_tool(tool);
                 }
             }
+            MenuTarget::ActivityBar(_) => match command {
+                MenuCommand::HideActivityBar => self.hide_activity_bar(),
+                MenuCommand::ActivityView(view) => self.press_activity_bar(view),
+                _ => {}
+            },
             // 目录菜单没有命令，选中的文件直接打开（`PopupRow::Entry`）。
             MenuTarget::Folder => {}
         }

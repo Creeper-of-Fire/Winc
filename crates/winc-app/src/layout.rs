@@ -10,7 +10,6 @@ use cpui_render::{Color, Frame, Rect};
 use winc_config::ThemeChoice;
 
 use crate::app::{PICKER_PAD, PICKER_ROW, PLACES_FOOTER};
-use crate::icons;
 use crate::keymap::{self, Action, KeyCode, Mods, Os, Stroke};
 use crate::theme::*;
 
@@ -25,6 +24,7 @@ mod wrap;
 pub use dialog::*;
 pub use overlays::*;
 pub use settings::*;
+pub use workspace::activity_bar::*;
 pub use workspace::panel::*;
 pub use workspace::sidebar::*;
 pub use wrap::wrap_text;
@@ -36,9 +36,13 @@ pub struct Layout {
     pub window: Rect,
     /// 侧栏卡片，从窗口顶部的留白之下到状态栏。
     ///
-    /// 宽度不随展开比例变化：未完全展开时左侧伸到窗口外，
-    /// 隐藏时整个位于窗口外（`right()` 不大于 0）。
+    /// 收起时它整块向左滑到活动栏底下，宽度不变：形状始终不变，圆角也不会被挤掉。
+    /// 此刻露出的部分见 [`Layout::sidebar_visible`]。
     pub sidebar: Rect,
+    /// 侧栏此刻露出的部分：卡片滑到活动栏底下之后，留在活动栏右边的那一段。
+    ///
+    /// 收起动画中它从整张卡片缩到空；绘制和点击都按它来。
+    pub sidebar_visible: Rect,
     /// 侧栏第二行：左边项目和分支，右端当前视图的工具。
     pub sidebar_header: Rect,
     /// 侧栏中的文件树区域，位于项目名所在行之下；文件视图里不含底部的大纲。
@@ -49,8 +53,11 @@ pub struct Layout {
     pub tree_filter: Rect,
     /// 侧栏和编辑区之间可拖动的分隔条。
     pub splitter: Rect,
-    /// 侧栏开关按钮：固定在红绿灯右侧，侧栏展开、收起时都不动。
-    pub sidebar_button: Rect,
+    /// 活动栏：窗口最左侧一列竖排的图标按钮，常驻。
+    ///
+    /// 每个图标对应一个侧栏视图，侧栏收起时仍然可见，因此每个视图都有一个不依赖侧栏展开的
+    /// 入口。隐藏时宽度为 0。
+    pub activity_bar: Rect,
     /// 编辑区卡片顶部的顶栏。
     pub top_bar: Rect,
     /// 顶栏右端的窗口按钮（最小化、最大化、关闭），由应用绘制标题栏时才有，否则为空矩形；由
@@ -119,6 +126,7 @@ impl Layout {
     /// - `picker_rows`：快速打开面板的结果行数，0 为关闭。
     /// - `gutter_width`：行号栏的宽度。
     /// - `status_height`：窗口底部留给状态栏的高度。
+    /// - `activity_bar`：活动栏是否显示；隐藏时不占地方。
     #[allow(clippy::too_many_arguments)]
     pub fn compute(
         width: f32,
@@ -129,55 +137,65 @@ impl Layout {
         picker_rows: usize,
         gutter_width: f32,
         status_height: f32,
+        activity_bar: bool,
     ) -> Layout {
         let window = Rect::new(0.0, 0.0, width, height);
         let status = Rect::new(0.0, height - status_height, width, status_height);
         let body_h = status.y.max(0.0);
 
-        // 取整：拖动分隔条时宽度来自鼠标位置，可能是小数。`visible_w` 已取整；若 `full_w` 不取整，
-        // 两者的小数差会计入侧栏起点，拖动时整个侧栏随鼠标左右抖动。
+        // 取整：拖动分隔条时宽度来自鼠标位置，可能是小数。若 `full_w` 不取整，
+        // 宽度里的小数会让侧栏和编辑区的边线随鼠标左右抖动。
         let full_w = panel_width
             .min((width - 320.0).max(MIN_PANEL_WIDTH))
             .round();
-        let visible_w = (full_w * shown.clamp(0.0, 1.0)).round();
-        let side_x = visible_w - full_w;
-        // 侧栏占据的一列宽 `full_w`：左侧和上方留出 `ISLAND_MARGIN`，右侧留出卡片间距的一半，
-        // 其余是侧栏卡片。
+        // 活动栏在侧栏左边，常驻，宽度固定；隐藏时不占地方，侧栏和编辑区各向左移。
+        //
+        // 活动栏紧贴窗口左边缘，是一条实心列；侧栏卡片直接贴在它的右缘。
         let m = ISLAND_MARGIN;
-        let sidebar = Rect::new(
-            side_x + m,
-            m,
-            full_w - m - ISLAND_GAP / 2.0,
-            (body_h - m).max(0.0),
-        );
-        let sidebar_header = Rect::new(sidebar.x, TOP_BAR_END, sidebar.w, SIDEBAR_HEADER);
+        let bar_w = if activity_bar { ACTIVITY_BAR_W } else { 0.0 };
+        let activity_bar = Rect::new(0.0, 0.0, bar_w, body_h.max(0.0));
+        // 侧栏卡片的宽度固定：收起时不是把它挤窄，而是让编辑区向左滑过来盖住它。
+        //
+        // 挤窄会让卡片变形——圆角按短边的一半截断，宽度不够时圆角被削掉，收起的一瞬间
+        // 闪一下。卡片不动，形状就始终不变。
+        let shown = shown.clamp(0.0, 1.0);
+        // 侧栏卡片整块向左滑到活动栏底下，宽度不变：形状始终不变，圆角也不会被挤掉。
+        //
+        // 不是把它挤窄——挤窄会让卡片变形，圆角按短边的一半截断，宽度不够时圆角被削掉，
+        // 收起的一瞬间闪一下。整块滑出则不会，和终端面板从窗口边缘滑进滑出是一个做法。
+        //
+        // 滑动的距离正好让两张卡片之间始终隔着 `ISLAND_GAP / 2`：编辑区的左缘与侧栏的右缘
+        // 一左一右各让一半，中间的间距不变。
+        let slide = (full_w + ISLAND_GAP / 2.0) * (1.0 - shown);
+        let sidebar = Rect::new(bar_w - slide, m, full_w, (body_h - m).max(0.0));
+        // 侧栏此刻露出的部分：活动栏右缘往右的那一段。滑到活动栏底下时为空。
+        let visible_x = sidebar.x.max(bar_w);
+        let visible_w = (sidebar.right() - visible_x).max(0.0);
+        let sidebar_visible = Rect::new(visible_x, m, visible_w, (body_h - m).max(0.0));
+        let sidebar_header = Rect::new(sidebar.x, m, sidebar.w, SIDEBAR_HEADER);
         let tree = Rect::new(
             sidebar.x,
             sidebar_header.bottom(),
             sidebar.w,
             (body_h - sidebar_header.bottom()).max(0.0),
         );
+        // 编辑区向左扩展，补上侧栏让出的地方：编辑区的左缘最后落在活动栏的右缘上，两边的
+        // 边线对齐，不夹着一条空白。
+        //
+        // 两张卡片之间始终隔着同样宽的缝：各自的圆角照常用窗口底色遮出来，壁纸也照旧透过
+        // 卡片显出来。
+        let main_x = bar_w + (full_w + ISLAND_GAP / 2.0) * shown;
         // 侧栏动画进行中（`shown` 小于 1）不显示分隔条，因此不能拖动；显示时宽 6 像素
-        // （`ISLAND_GAP`）。
+        // （`ISLAND_GAP`）。它在侧栏右缘和编辑区左缘之间。
         let splitter_w = if shown >= 1.0 { 6.0 } else { 0.0 };
-        let splitter = Rect::new(visible_w - 3.0, 0.0, splitter_w, body_h);
+        let splitter = Rect::new(sidebar.right() - 3.0, 0.0, splitter_w, body_h);
 
-        // 编辑区卡片从侧栏卡片右侧的间距之后开始；侧栏隐藏时与窗口左边缘相隔 `ISLAND_MARGIN`。
-        let main_x = (visible_w + ISLAND_GAP / 2.0).max(m);
         let main_w = (width - m - main_x).max(0.0);
         let top_bar = Rect::new(main_x, m, main_w, TOP_BAR);
 
-        // 侧栏开关固定在红绿灯右侧，侧栏展开、收起和动画期间位置不变，连续点击时无需重新定位。
-        // 侧栏收起时标签从开关右侧开始，与开关相隔 `TAB_GAP`，和标签之间的间距相同；
-        // 侧栏展开时开关右边是视图切换图标（`view_tabs`）。
-        let button_y = m + (TOP_BAR - BUTTON) / 2.0;
-        let sidebar_button = Rect::new(
-            first_button_x(icons::SIDEBAR_WIDTH),
-            button_y,
-            BUTTON,
-            BUTTON,
-        );
-        let tabs_x = (main_x + TAB_INSET).max(sidebar_button.right() + TAB_GAP);
+        // 标签从编辑区一栏的左边缘开始：活动栏常驻在左侧，视图的入口由它提供，顶栏不再放
+        // 侧栏开关。
+        let tabs_x = main_x + TAB_INSET;
         // 标签栏延伸到顶栏右端：查找由快捷键打开，设置的入口位于菜单栏和命令面板中。
         let tabs = Rect::new(
             tabs_x,
@@ -220,12 +238,13 @@ impl Layout {
         Layout {
             window,
             sidebar,
+            sidebar_visible,
             sidebar_header,
             tree,
             outline: Rect::default(),
             tree_filter: Rect::default(),
             splitter,
-            sidebar_button,
+            activity_bar,
             top_bar,
             controls: Rect::default(),
             tabs,

@@ -138,6 +138,13 @@ impl App {
             return;
         }
 
+        // 活动栏在侧栏左边，是独立的一列：右键弹出活动栏的菜单。
+        if self.activity_item_at(x, y).is_some() {
+            let view = self.activity_item_at(x, y).map(|item| item.view);
+            self.open_context_menu(MenuTarget::ActivityBar(view.unwrap()), (x, y));
+            return;
+        }
+
         let tab = self
             .tab_at(x, y)
             .and_then(|(index, _)| self.editor.tabs().get(index));
@@ -1013,6 +1020,7 @@ impl App {
             MenuTarget::CommitButton => self.commit_button_menu(),
             MenuTarget::LastCommit => self.last_commit_menu(),
             MenuTarget::TreeTools => self.tree_tools_menu(),
+            MenuTarget::ActivityBar(_) => self.activity_bar_menu(),
             MenuTarget::TabList => (0..self.editor.tab_count())
                 .map(|i| MenuEntry::Item(MenuCommand::ShowTab(i), true))
                 .collect(),
@@ -1349,6 +1357,21 @@ impl App {
                 MenuEntry::Separator => None,
             })
             .collect()
+    }
+
+    /// 活动栏图标的菜单：各个侧栏视图的入口，下面是「隐藏活动栏」。
+    ///
+    /// 活动栏常驻，是各个视图的入口；它本身也可以隐藏，隐藏后侧栏和编辑区各向左移，腾出
+    /// 更多的宽度。
+    pub(super) fn activity_bar_menu(&self) -> Vec<MenuEntry> {
+        let mut entries: Vec<MenuEntry> = self
+            .activity_items()
+            .into_iter()
+            .map(|(_, item)| MenuEntry::Item(MenuCommand::ActivityView(item.view), true))
+            .collect();
+        entries.push(MenuEntry::Separator);
+        entries.push(MenuEntry::Item(MenuCommand::HideActivityBar, true));
+        entries
     }
 
     /// 文件树工具栏「⋯」的菜单：列出收起的各个工具，按工具栏中的顺序排列。

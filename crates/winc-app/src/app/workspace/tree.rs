@@ -136,6 +136,19 @@ impl App {
         motion.clock.between(motion.from, target)
     }
 
+    /// 把侧栏的收起动画停在已用 `elapsed` 的时刻上；离屏渲染没有真实时钟，用它逐帧画出动画。
+    #[cfg(test)]
+    pub(in crate::app) fn freeze_sidebar_motion(
+        &mut self,
+        from: f32,
+        elapsed: std::time::Duration,
+    ) {
+        self.panels.sidebar.motion = Some(SidebarMotion {
+            from,
+            clock: crate::app::animation::Clock::stopped(SIDEBAR_ANIMATION, elapsed),
+        });
+    }
+
     /// 用状态文件里记下的侧栏宽度（启动、新开窗口时）。
     pub(crate) fn restore_panel_width(&mut self) {
         if let Some(width) = self.state.panel_width {
@@ -169,6 +182,31 @@ impl App {
             .map(|clock| SidebarMotion { from, clock });
         self.relayout();
         self.request_redraw();
+    }
+
+    /// 显示或隐藏活动栏。
+    ///
+    /// 活动栏在窗口最左侧，隐藏后侧栏和编辑区各向左移，编辑区更宽。侧栏视图的入口随活动栏
+    /// 一起隐藏，此时用快捷键或命令面板仍能切换视图。
+    pub(in crate::app) fn set_activity_bar(&mut self, visible: bool) {
+        if visible == self.panels.activity_bar.visible {
+            return;
+        }
+        self.panels.activity_bar.visible = visible;
+        self.relayout();
+        self.request_redraw();
+    }
+
+    /// 隐藏活动栏。
+    pub(in crate::app) fn hide_activity_bar(&mut self) {
+        self.set_activity_bar(false);
+    }
+
+    /// 切换活动栏的显示。
+    ///
+    /// 顶栏的按钮和活动栏上的右键菜单用它。侧栏的显隐由活动栏上的图标决定，不在这里。
+    pub(in crate::app) fn toggle_activity_bar(&mut self) {
+        self.set_activity_bar(!self.panels.activity_bar.visible);
     }
 
     /// 窗口建好时按现场恢复侧栏的开关：启动时恢复的目录在窗口创建之前打开。
