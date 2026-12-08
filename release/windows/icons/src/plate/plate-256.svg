@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!--
+    VS Code 文件类型图标的「文档底板」模板（256 基准尺寸，符号区域留空）。
+
+    坐标系：viewBox 0 0 S S，与该尺寸下 VS Code 图标像素一一对应；
+    换算到其他尺寸只需按下面规律改参数，不要整体缩放。
+
+    ┌─ 图层（自下而上，各层只覆盖自己的区域，边界拼接不重叠） ────────────┐
+    │ 1. paper   纸张 L 形主体（排除折角矩形），边界内缩到边框内侧        │
+    │ 2. hl      边框内侧 1px 高光条带（仅 96/128/256 明显）              │
+    │ 3. shadow  折角投在纸面上的阴影（自折角下边线向下渐隐）             │
+    │ 4. fold    折角：填充（对角渐变）+ 斜边线带 + 左边线 + 下边线       │
+    │ 5. border  外边框：顶 / 底 / 左 / 右，每边可多段（外深内浅）        │
+    └──────────────────────────────────────────────────────────────────────┘
+
+    ┌─ 参数随尺寸的变化规律（实测自 default.ico 的 9 个尺寸） ─────────────┐
+    │ 纸张外框 (X0,Y0,X1,Y1) —— 两档，不连续：                             │
+    │   16/20/24/32/48  小图标档：纸张偏小，边框 1px 纯色                  │
+    │     宽/边长 = 0.656~0.708      高/边长 = 0.875~0.917                 │
+    │   64/96/128/256    大图标档：同一矢量等比缩放                       │
+    │     宽/边长 = 0.719~0.729      高/边长 = 0.969~0.979                 │
+    │   256: 宽 185.0  高 248.0；128: 92.5 x 124；96: 69.25 x 93；64: 46.25 x 62 │
+    │                                                                      │
+    │ 圆角：无 —— 四角全是直角。边缘的半透明像素来自边框的亚像素覆盖，    │
+    │       不是圆角（96 尺寸角落 alpha=80 恰为两侧 160×128 相乘）。       │
+    │                                                                      │
+    │ 切角 cut（纸张右上 45° 斜边，x - y = cut）：                          │
+    │   折角占纸张宽度的比例：小档 0.14~0.22，大档 0.27~0.29               │
+    │   256: 164.5   128: 82.133   96: 61.645   64: 41.0                   │
+    │   48: 29.613   32: 19.613    24: 15.6    20: 13.6    16: 9.8         │
+    │   注意：45° 斜边的 alpha 不能用轴对齐公式反算位置，                  │
+    │         覆盖率 a = 0.5 + t - t²/2（t ≥ 0）或 (1+t)²/2（t < 0）。      │
+    │                                                                      │
+    │ 折角三角形：fx0 = 左边线所在列，fy1 = 下边线所在行                   │
+    │   斜边线带宽度 diag_w（内对齐于切角）：                              │
+    │   256: 2.05   128: 2.13   96: 1.645   64: 1.31                        │
+    │   48: 1.46    32: 1.46    24: 1.48   20: 1.47    16: 1.8             │
+    │   斜边线色：256 #B8B8B8  128 #D2D2D2  96 #E8E8E8  64 #E1E1E1          │
+    │             48/32/24/20 #A6A6A6  16 #CBCBCB                           │
+    │   左边线色：256 #BBBBBB（+1px 过渡 #D3D3D3）  128 #CDCDCD            │
+    │             96 #D9D9D9  64 #D9D9D9  48/32/24/20 #A6A6A6              │
+    │   下边线色：256 #979797  128 #BABABA  96 #B9B9B9  64 #CECECE         │
+    │             48/32/24/20 #8C8C8C                                       │
+    │   折角填充对角渐变：256 #F3F3F3→#E1E1E1  128 #F2F2F2→#E2E2E2         │
+    │                                                                      │
+    │ 折角阴影（自折角下边线向下）：                                       │
+    │   256: 6 行（#CCCCCC→#F7F7F7）  128: 3 行  96: 2 行  64: 1 行        │
+    │   48: 1 行   32/24/20/16: 无                                         │
+    │                                                                      │
+    │ 纸张底色：                                                            │
+    │   大档（64~256）：垂直渐变，顶 #FBFBFB → 底 #F5F6F7                   │
+    │   小档（16~48）：几乎纯色 #F9FAFB，只有顶部 2~5 行有 #FCFDFD 高光     │
+    │                                                                      │
+    │ 边框：                                                                │
+    │   小档：1px 纯色，沿对角线渐变（左上 #A5A5A5 → 右下 #7E7E7E）        │
+    │   大档：顶/底 1px 实色；左/右为「外深内浅」两段                       │
+    │     256  顶 #A7A7A7→#9A9A9B  底 #8A8C8C→#7E8081                     │
+    │          左 外 #939395 + 内 #C7C7C8→#B7B8B8                            │
+    │          右 外 #818385   + 内 #AFB1B1→#ABADAE                          │
+    │     64   四边 1px：顶 #E4E4E5 底 #DBDDDD 左 #ECECED 右 #E7E9EA       │
+    │     96   半透明（宽 0.49~0.61）：顶 #B7B7B7 底 #A5A7A7 左 #BCBCBE 右 #B4B5B5 │
+    │     128  顶/底 1px 实色 #CFCFCF/#C2C3C3；左/右两段 #939393 + #E7E7E7 │
+    └──────────────────────────────────────────────────────────────────────┘
+
+    渲染注意：不要用 clip-path —— Blink 的 clip 覆盖率与填充覆盖率相乘，
+    亚像素边缘 alpha 会掉一半（实测 129 → 65）；相邻图层重叠也会让边缘
+    alpha 偏高（128 → 191）。所有形状都用显式几何拼接。
+  -->
+  <defs>
+    <linearGradient id="p256-paper" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="252"><stop offset="0.0000" stop-color="#FDFDFD"/><stop offset="0.0080" stop-color="#FDFDFD"/><stop offset="0.0160" stop-color="#FBFBFB"/><stop offset="0.0500" stop-color="#FBFBFB"/><stop offset="1.0000" stop-color="#F5F6F7"/></linearGradient>
+    <linearGradient id="p256-fold" gradientUnits="userSpaceOnUse" x1="166" y1="4" x2="219" y2="58"><stop offset="0.0000" stop-color="#F3F3F3"/><stop offset="1.0000" stop-color="#E1E1E1"/></linearGradient>
+    <linearGradient id="p256-bt0" gradientUnits="userSpaceOnUse" x1="35.498" y1="4" x2="169.5" y2="5"><stop offset="0.0000" stop-color="#A7A7A7"/><stop offset="1.0000" stop-color="#9A9A9B"/></linearGradient>
+    <linearGradient id="p256-bb0" gradientUnits="userSpaceOnUse" x1="35.498" y1="251" x2="220.502" y2="252"><stop offset="0.0000" stop-color="#8A8C8C"/><stop offset="1.0000" stop-color="#7E8081"/></linearGradient>
+    <linearGradient id="p256-bl1" gradientUnits="userSpaceOnUse" x1="36" y1="5" x2="37" y2="251"><stop offset="0.0000" stop-color="#C7C7C8"/><stop offset="1.0000" stop-color="#B7B8B8"/></linearGradient>
+    <linearGradient id="p256-br1" gradientUnits="userSpaceOnUse" x1="219" y1="54.5" x2="220" y2="252"><stop offset="0.0000" stop-color="#AFB1B1"/><stop offset="1.0000" stop-color="#ABADAE"/></linearGradient>
+  </defs>
+  <!-- 1. 纸张主体（L 形，排除折角矩形） -->
+  <path id="p256-body" d="M37 5 H166 V58 H219 V251 H37 Z" fill="url(#p256-paper)"/>
+  <!-- 2. 边框内侧 1px 高光 -->
+  <rect x="37" y="5" width="132.5" height="1" fill="#FDFDFD"/>
+  <rect x="37" y="250" width="182" height="1" fill="#FAFBFB"/>
+  <rect x="37" y="5" width="1" height="246" fill="#FAFAFB"/>
+  <rect x="218" y="53.5" width="1" height="197.5" fill="#F8F9FA"/>
+  <!-- 3. 折角投在纸面上的阴影 -->
+  <rect x="167" y="58" width="52" height="1" fill="#CCCCCC"/>
+  <rect x="167" y="59" width="52" height="1" fill="#E5E5E5"/>
+  <rect x="167" y="60" width="52" height="1" fill="#EBEBEB"/>
+  <rect x="167" y="61" width="52" height="1" fill="#F0F0F0"/>
+  <rect x="167" y="62" width="52" height="1" fill="#F4F4F4"/>
+  <rect x="167" y="63" width="52" height="1" fill="#F7F7F7"/>
+  <!-- 4. 折角：填充（对角渐变）+ 斜边线带 + 左边线 + 下边线 -->
+  <path d="M219 56.55 L219 58 L168 58 L168 5.55 Z" fill="url(#p256-fold)"/>
+  <path d="M168 5 L169.5 5 L219 54.5 L219 56.55 L168 5.55 Z" fill="#B8B8B8"/>
+  <rect x="166" y="5" width="1" height="53" fill="#BBBBBB"/>
+  <rect x="167" y="5" width="1" height="53" fill="#D3D3D3"/>
+  <rect x="168" y="57" width="51" height="1" fill="#979797"/>
+  <!-- 5. 外边框：顶 / 底 / 左 / 右 -->
+  <path id="p256-borderTop-0" d="M35.498 4 L168.5 4 L169.5 5 L35.498 5 Z" fill="url(#p256-bt0)"/>
+  <rect id="p256-borderBottom-0" x="35.498" y="251" width="185.004" height="1" fill="url(#p256-bb0)"/>
+  <rect id="p256-borderLeft-0" x="35.498" y="5" width="0.502" height="246" fill="#939395"/>
+  <rect id="p256-borderLeft-1" x="36" y="5" width="1" height="246" fill="url(#p256-bl1)"/>
+  <path id="p256-borderRight-0" d="M220 55.5 L220.502 56.002 L220.502 252 L220 252 Z" fill="#818385"/>
+  <path id="p256-borderRight-1" d="M219 54.5 L220 55.5 L220 252 L219 252 Z" fill="url(#p256-br1)"/>
+</svg>

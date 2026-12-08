@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="p48-paper" gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="45"><stop offset="0.0000" stop-color="#FCFCFD"/><stop offset="0.0240" stop-color="#FCFCFD"/><stop offset="0.0480" stop-color="#FBFBFB"/><stop offset="0.0950" stop-color="#FAFAFB"/><stop offset="0.2380" stop-color="#F9FAFB"/><stop offset="1.0000" stop-color="#F9FAFB"/></linearGradient>
+    <linearGradient id="p48-fold" gradientUnits="userSpaceOnUse" x1="31" y1="3" x2="39" y2="12"><stop offset="0.0000" stop-color="#F2F2F2"/><stop offset="1.0000" stop-color="#DBDBDB"/></linearGradient>
+    <linearGradient id="p48-border" gradientUnits="userSpaceOnUse" x1="8" y1="3" x2="42" y2="37"><stop offset="0" stop-color="#A2A2A2"/><stop offset="1" stop-color="#808080"/></linearGradient>
+  </defs>
+  <!-- 1. 纸张主体（L 形，排除折角矩形） -->
+  <path id="p48-body" d="M9 4 H31 V12 H39 V44 H9 Z" fill="url(#p48-paper)"/>
+  <!-- 3. 折角投在纸面上的阴影 -->
+  <rect x="32" y="12" width="7" height="1" fill="#EBEBEB"/>
+  <!-- 4. 折角：填充（对角渐变）+ 斜边线带 + 左边线 + 下边线 -->
+  <path d="M32 4 L32.153 4 L39 10.847 L39 12 L32 12 Z" fill="url(#p48-fold)"/>
+  <path d="M32.153 4 L33.613 4 L39 9.387 L39 10.847 Z" fill="#A6A6A6"/>
+  <rect x="31" y="4" width="1" height="8" fill="#A6A6A6"/>
+  <rect x="32" y="11" width="7" height="1" fill="#8C8C8C"/>
+  <!-- 5. 外边框：顶 / 底 / 左 / 右 -->
+  <path d="M8 3 H32.613 L33.613 4 H8 Z" fill="url(#p48-border)"/>
+  <rect x="8" y="44" width="32" height="1" fill="url(#p48-border)"/>
+  <rect x="8" y="4" width="1" height="40" fill="url(#p48-border)"/>
+  <path d="M39 9.387 L40 10.387 V45 H39 Z" fill="url(#p48-border)"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="p32-paper" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="30"><stop offset="0.0000" stop-color="#FCFCFD"/><stop offset="0.0360" stop-color="#FCFCFD"/><stop offset="0.0710" stop-color="#FAFBFB"/><stop offset="0.1070" stop-color="#FAFAFB"/><stop offset="0.1430" stop-color="#F9FAFB"/><stop offset="1.0000" stop-color="#F9FAFB"/></linearGradient>
+    <linearGradient id="p32-fold" gradientUnits="userSpaceOnUse" x1="20" y1="2" x2="25" y2="8"><stop offset="0.0000" stop-color="#F1F1F1"/><stop offset="1.0000" stop-color="#DEDEDE"/></linearGradient>
+    <linearGradient id="p32-border" gradientUnits="userSpaceOnUse" x1="5" y1="2" x2="28.5" y2="25.5"><stop offset="0" stop-color="#A5A5A5"/><stop offset="1" stop-color="#7E7E7E"/></linearGradient>
+  </defs>
+  <!-- 1. 纸张主体（L 形，排除折角矩形） -->
+  <path id="p32-body" d="M6 3 H20 V8 H25 V29 H6 Z" fill="url(#p32-paper)"/>
+  <!-- 4. 折角：填充（对角渐变）+ 斜边线带 + 左边线 + 下边线 -->
+  <path d="M21 3 L21.153 3 L25 6.847 L25 8 L21 8 Z" fill="url(#p32-fold)"/>
+  <path d="M21.153 3 L22.613 3 L25 5.387 L25 6.847 Z" fill="#A7A7A7"/>
+  <rect x="20" y="3" width="1" height="5" fill="#A6A6A6"/>
+  <rect x="21" y="7" width="4" height="1" fill="#8C8C8C"/>
+  <!-- 5. 外边框：顶 / 底 / 左 / 右 -->
+  <path d="M5 2 H21.613 L22.613 3 H5 Z" fill="url(#p32-border)"/>
+  <rect x="5" y="29" width="21" height="1" fill="url(#p32-border)"/>
+  <rect x="5" y="3" width="1" height="26" fill="url(#p32-border)"/>
+  <path d="M25 5.387 L26 6.387 V30 H25 Z" fill="url(#p32-border)"/>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="p96-paper" gradientUnits="userSpaceOnUse" x1="0" y1="1.5" x2="0" y2="94.5"><stop offset="0.0000" stop-color="#FBFBFB"/><stop offset="0.0800" stop-color="#FBFBFB"/><stop offset="1.0000" stop-color="#F5F6F7"/></linearGradient>
+    <linearGradient id="p96-fold" gradientUnits="userSpaceOnUse" x1="62" y1="1.5" x2="82.013" y2="22"><stop offset="0.0000" stop-color="#F2F2F2"/><stop offset="1.0000" stop-color="#E7E7E7"/></linearGradient>
+  </defs>
+  <!-- 1. 纸张主体（L 形，排除折角矩形） -->
+  <path id="p96-body" d="M13.983 1.99 H62 V22 H82.013 V94.01 H13.983 Z" fill="url(#p96-paper)"/>
+  <!-- 2. 边框内侧 1px 高光 -->
+  <rect x="13.983" y="2" width="49.662" height="1" fill="#FBFBFB"/>
+  <rect x="13.983" y="93" width="68.03" height="1" fill="#F6F7F8"/>
+  <rect x="14" y="1.99" width="1" height="92.02" fill="#F8F8F9"/>
+  <rect x="81" y="19.355" width="1" height="74.655" fill="#F6F7F7"/>
+  <!-- 3. 折角投在纸面上的阴影 -->
+  <rect x="63" y="22" width="19.013" height="1" fill="#E8E8E8"/>
+  <rect x="63" y="23" width="19.013" height="1" fill="#F4F4F4"/>
+  <!-- 4. 折角：填充（对角渐变）+ 斜边线带 + 左边线 + 下边线 -->
+  <path d="M82 22 L63 22 L63 3 Z" fill="url(#p96-fold)"/>
+  <path d="M63 1.99 L63.635 1.99 L82.013 20.368 L82.013 22 L82 22 L63 3 Z" fill="#E8E8E8"/>
+  <rect x="62" y="1.99" width="1" height="20.01" fill="#D9D9D9"/>
+  <rect x="63" y="21" width="19.013" height="1" fill="#B9B9B9"/>
+  <!-- 5. 外边框：顶 / 底 / 左 / 右 -->
+  <path id="p96-borderTop-0" d="M13.373 1.5 L63.145 1.5 L63.635 1.99 L13.373 1.99 Z" fill="#B7B7B7"/>
+  <rect id="p96-borderBottom-0" x="13.373" y="94.01" width="69.25" height="0.49" fill="#A5A7A7"/>
+  <rect id="p96-borderLeft-0" x="13.373" y="1.99" width="0.61" height="92.02" fill="#BCBCBE"/>
+  <path id="p96-borderRight-0" d="M82.013 20.368 L82.623 20.978 L82.623 94.5 L82.013 94.5 Z" fill="#B4B5B5"/>
+</svg>
