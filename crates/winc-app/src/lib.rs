@@ -224,9 +224,9 @@ pub fn run() {
         std::process::exit(1);
     }
     // 没有命令行目标时恢复上次的现场；没有现场则显示开始页。上次打开的是项目时，窗口建好后按
-    // 项目文件打开（见 `App::open_folder_now`）。只给出文件、文件在上次退出时开着的某个目录里
-    // 时同样恢复，恢复的是那个目录（见 `launch_home`），文件开在其中；不在其中时恢复上次没有
-    // 打开目录的窗口中的标签（见 `standalone_at_launch`）。
+    // 项目文件打开（见 `App::open_folder_now`）。只给出文件、文件在打开过的某个目录里时同样恢复，
+    // 恢复的是那个目录（见 `launch_home`），文件开在其中；不在其中时恢复上次没有打开目录的窗口
+    // 中的标签（见 `standalone_at_launch`）。
     let home = launch_home(&state, &args);
     let standalone = (home.is_none())
         .then(|| standalone_at_launch(&state, &config, &args, &editor, &opened))
@@ -642,12 +642,43 @@ pub(crate) fn standalone_at_launch<'a>(
     Some(standalone)
 }
 
-/// 只给出本机的文件时，上次退出时开着、包含第一个文件的目录或项目文件（`State::last` 和
-/// `State::others` 中的一项，连同加入其中的附加目录）；有几个时取最里面的。没有时返回 `None`。
+/// 打开过的工作区（`State::sessions` 中的一项，连同加入其中的附加目录）中包含文件 `file` 的那一个，
+/// 有几个时取最里面的；返回它的现场键（目录或项目文件）。`file` 不在其中时返回 `None`。
+pub(crate) fn session_around(state: &State, file: &Path) -> Option<PathBuf> {
+    use app::workspace::project::{is_project, project_folders};
+    let real = winc::real_path(file);
+    // 现场就在手里：普通目录连同它记下的附加目录，项目文件读出它的根目录和附加目录。
+    let folders = |session: &Session| -> Vec<PathBuf> {
+        let home = &session.folder;
+        if is_project(home) {
+            let project = project_folders(home).ok();
+            project.map_or_else(Vec::new, |p| [p.root].into_iter().chain(p.extra).collect())
+        } else {
+            let extra = session.folders.iter().cloned();
+            [home.clone()].into_iter().chain(extra).collect()
+        }
+    };
+    let depth = |session: &Session| {
+        let inside = folders(session).into_iter().filter(|folder| {
+            file.starts_with(folder)
+                || winc_config::files::canonicalize(folder).is_ok_and(|f| real.starts_with(f))
+        });
+        inside.map(|folder| folder.components().count()).max()
+    };
+    state
+        .sessions
+        .iter()
+        .filter_map(|session| Some((depth(session)?, session)))
+        .max_by_key(|(d, _)| *d)
+        .map(|(_, session)| session.folder.clone())
+}
+
+/// 只给出本机的文件时，打开过的目录或项目文件中包含第一个文件的那一个（见
+/// [`session_around`]）；没有时返回 `None`。
 ///
 /// 启动时打开它而不是单独打开文件，与已在运行时把文件交给开着所在目录的窗口一致。
 pub(crate) fn launch_home(state: &State, args: &cli::Args) -> Option<PathBuf> {
-    use app::workspace::project::{is_project, project_folders};
+    use app::workspace::project::is_project;
     let file = |path: &Path| {
         !winc_backend::is_remote(path) && !winc_backend::fs::is_dir(path) && !is_project(path)
     };
@@ -655,31 +686,7 @@ pub(crate) fn launch_home(state: &State, args: &cli::Args) -> Option<PathBuf> {
     if args.one_off() || args.add || !args.targets.iter().all(|t| file(&t.path)) {
         return None;
     }
-    let real = winc::real_path(&first.path);
-    let folders = |home: &Path| -> Vec<PathBuf> {
-        if is_project(home) {
-            let project = project_folders(home).ok();
-            project.map_or_else(Vec::new, |p| [p.root].into_iter().chain(p.extra).collect())
-        } else {
-            let extra = state.session_for(home).map(|s| s.folders.clone());
-            [home.to_path_buf()]
-                .into_iter()
-                .chain(extra.into_iter().flatten())
-                .collect()
-        }
-    };
-    let depth = |home: &Path| {
-        let inside = folders(home).into_iter().filter(|folder| {
-            first.path.starts_with(folder)
-                || winc_config::files::canonicalize(folder).is_ok_and(|f| real.starts_with(f))
-        });
-        inside.map(|folder| folder.components().count()).max()
-    };
-    let homes = state.last.iter().chain(&state.others);
-    let deepest = homes
-        .filter_map(|home| Some((depth(home)?, home)))
-        .max_by_key(|(d, _)| *d);
-    deepest.map(|(_, home)| home.clone())
+    session_around(state, &first.path)
 }
 
 /// 打开上次退出时的项目目录，返回是否打开成功。

@@ -17,7 +17,7 @@ pub const MAX_RECENT_FILES: usize = MAX_RECENT;
 /// 项目名菜单列出的最近目录数（个），与徽章颜色数相同：菜单中的目录颜色互不相同。
 pub const RECENT_IN_MENU: usize = BADGE_COLORS;
 
-/// 保存现场的目录数和退出时记下的其他窗口数的上限（个）。
+/// 退出时记下的其他窗口数的上限（个）。
 pub const MAX_SESSIONS: usize = 10;
 
 /// 项目徽章的颜色数量（种）。
@@ -66,7 +66,7 @@ pub struct State {
     /// 各文件上次的位置，最近用到的在前，每个文件一条，最多 [`MAX_PLACES`] 条；所有窗口共用，
     /// 与文件是否在打开的目录里无关。
     pub places: Vec<(PathBuf, FilePlace)>,
-    /// 每个目录上次的现场，最近的在前，每个目录一条，最多 [`MAX_SESSIONS`] 条。
+    /// 每个目录上次的现场，最近的在前，每个目录一条；打开过的目录都留着，不设上限。
     pub sessions: Vec<Session>,
     /// 上次退出时当前窗口没有打开目录：其中的标签，下次启动时恢复；现场的 `folder` 为空。
     pub standalone: Option<Session>,
@@ -484,9 +484,7 @@ impl State {
         for s in (sessions.unwrap_or_default().iter())
             .filter_map(|value| folder_session(value, &mut earlier))
         {
-            if !state.sessions.iter().any(|old| old.folder == s.folder)
-                && state.sessions.len() < MAX_SESSIONS
-            {
+            if !state.sessions.iter().any(|old| old.folder == s.folder) {
                 state.sessions.push(s);
             }
         }
@@ -614,11 +612,10 @@ impl State {
 
     /// 记录一个目录的现场并移到最前面。
     ///
-    /// 同目录的旧记录被替换，超出 [`MAX_SESSIONS`] 的从末尾移除。
+    /// 同目录的旧记录被替换，其余的现场都留着。
     pub fn set_session(&mut self, session: Session) {
         self.sessions.retain(|s| s.folder != session.folder);
         self.sessions.insert(0, session);
-        self.sessions.truncate(MAX_SESSIONS);
     }
 
     /// 把 Vim 模式的大写标记与两种历史加入状态文件的字段 `fields`，为空的不加。
@@ -889,10 +886,10 @@ impl State {
         self.prune_recent_details();
     }
 
-    /// 从最近列表中移除已经不存在的目录 `folder`。
+    /// 忘掉目录 `folder`：从最近列表中移除，并丢弃它的现场。
     ///
-    /// 同时丢弃该目录的现场；该目录是上次退出时的目录时，清空 `last`。其徽章颜色被释放，
-    /// 供之后的目录使用。
+    /// 目录已不存在时自动调用，用户选择「忘掉这个项目」时也调用；该目录是上次退出时的目录时，
+    /// 清空 `last`。其徽章颜色被释放，供之后的目录使用。
     pub fn forget(&mut self, folder: &Path) {
         self.recent.retain(|p| p != folder);
         self.sessions.retain(|s| s.folder != folder);

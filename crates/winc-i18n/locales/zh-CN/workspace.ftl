@@ -528,4 +528,6 @@ workspace-recent-clear = 清空
 workspace-recent-clear-title = 清空最近列表？
 workspace-recent-clear-detail = 仅移除最近打开的记录，磁盘上的文件和目录不会更改。
 workspace-recent-more = 更多…
+workspace-recent-remove = 从列表中移除（保留它保存的标签）
+workspace-recent-forget-project = 忘掉这个项目（同时丢弃它保存的标签）
 workspace-recent-remote = { $name }（{ $host }）

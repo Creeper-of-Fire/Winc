@@ -23,6 +23,34 @@ fn click(app: &mut App, rect: Rect, button: MouseButton) {
     app.on_mouse_up(button);
 }
 
+/// 开始页上的两个入口各自有独立的点击区域：行尾的 ✕ 只从最近列表移除，左侧的垃圾桶连同现场
+/// 一起丢弃。
+#[test]
+fn forgetting_a_project_on_the_start_page_drops_its_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = winc_config::files::canonicalize(dir.path()).unwrap();
+
+    let mut winc = Winc::new(None, None);
+    let start = winc.add_detached(blank_app(false));
+    let app = winc.app(start);
+    app.state.remember(&folder);
+    app.state.set_session(winc_config::Session {
+        folder: folder.clone(),
+        ..winc_config::Session::default()
+    });
+    app.state.last = Some(folder.clone());
+    paint(app);
+
+    let remove = start_rect(app, StartAction::Forget(0));
+    let forget = start_rect(app, StartAction::ForgetProject(0));
+    assert!(forget.right() <= remove.x, "两个入口的点击区域不重叠");
+
+    click(app, forget, MouseButton::Left);
+    assert!(app.state.recent.is_empty());
+    assert!(app.state.session_for(&folder).is_none());
+    assert_eq!(app.state.last, None);
+}
+
 #[test]
 fn clear_and_delayed_menu_removal_preserve_open_sessions() {
     let a = tempfile::tempdir().unwrap();

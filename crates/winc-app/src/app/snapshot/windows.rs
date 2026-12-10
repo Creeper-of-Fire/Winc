@@ -5,7 +5,7 @@
 //! （`settle_for_test`）。
 
 use super::*;
-use crate::winc::{Request, Winc};
+use crate::winc::{NewWindow, Request, Winc};
 
 /// 两个窗口：第一个开着 `name` 目录里的 `src/main.rs`，第二个在开始页。
 fn two_windows(
@@ -244,7 +244,7 @@ fn dropped_on_the_dock_icon_open_in_the_window_that_has_them_or_the_current_one(
     let other = winc_config::files::canonicalize(&other).unwrap();
     assert_eq!(
         winc.window_for_test(&[target(&other)]),
-        Err(Some(other.clone()))
+        Err(NewWindow::Folder(other.clone()))
     );
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&other);
@@ -278,7 +278,10 @@ fn local_files_skip_windows_on_a_remote_host() {
     let mut remote = blank_app(false);
     let _abort = remote.begin_connection_for_test();
     only_remote.add_detached(remote);
-    assert_eq!(only_remote.window_for_test(&[target(&file)]), Err(None));
+    assert_eq!(
+        only_remote.window_for_test(&[target(&file)]),
+        Err(NewWindow::Blank)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -426,8 +429,8 @@ fn files_go_to_the_innermost_window_that_contains_them() {
     let _ = std::fs::remove_dir_all(&extra);
 }
 
-/// 回归 #863：只给出文件启动时，文件在上次退出时开着的目录（连同其附加目录）里就打开那个目录，
-/// 有几个时取最里面的；给出目录或文件不在其中时照常打开。
+/// 回归 #863：只给出文件启动时，文件在打开过的目录（连同其附加目录）里就打开那个目录，有几个时
+/// 取最里面的；给出目录或文件不在其中时照常打开。候选是全部现场，不限于上次退出时开着的窗口。
 #[test]
 fn a_file_at_launch_opens_the_project_that_was_open_around_it() {
     let (outer, extra) = (
@@ -436,13 +439,17 @@ fn a_file_at_launch_opens_the_project_that_was_open_around_it() {
     );
     let inner = outer.join("src");
     let mut state = State::default();
-    state.last = Some(outer.clone());
-    state.others = vec![inner.clone()];
+    // `inner` 只是打开过：不在 `last` 和 `others` 里，有现场就仍是候选。
+    state.set_session(Session {
+        folder: inner.clone(),
+        ..Session::default()
+    });
     state.set_session(Session {
         folder: outer.clone(),
         folders: vec![extra.clone()],
         ..Session::default()
     });
+    state.last = Some(outer.clone());
     let home = |path: PathBuf| {
         let targets = vec![crate::cli::Target::path(path)];
         crate::launch_home(
@@ -454,11 +461,121 @@ fn a_file_at_launch_opens_the_project_that_was_open_around_it() {
         )
     };
     assert_eq!(home(inner.join("main.rs")), Some(inner.clone()));
+    assert_eq!(home(outer.join("a.txt")), Some(outer.clone()));
     assert_eq!(home(extra.join("a.txt")), Some(outer.clone()));
     assert_eq!(home(PathBuf::from("/elsewhere/x.txt")), None);
     assert_eq!(home(inner), None);
     let _ = std::fs::remove_dir_all(&outer);
     let _ = std::fs::remove_dir_all(&extra);
+}
+
+/// 运行时交来的本机文件在打开过、此刻没有窗口开着的工作区里：新开一个窗口打开那个工作区（用记下的
+/// 大小和位置），不塞进已有的窗口；工作区开着时仍切到它的窗口；不在任何打开过的工作区里时交给本机
+/// 窗口，不打开任何工作区。
+#[test]
+fn a_file_in_a_closed_workspace_opens_a_new_window_on_it() {
+    let (outer, extra) = (
+        search_folder("windows-home"),
+        search_folder("windows-home-extra"),
+    );
+    let inner = outer.join("src");
+    let state_path = outer.with_file_name("windows-home-state.json");
+    let _ = std::fs::remove_file(&state_path);
+    let mut state = State::default();
+    state.set_session(Session {
+        folder: inner.clone(),
+        ..Session::default()
+    });
+    state.set_session(Session {
+        folder: outer.clone(),
+        folders: vec![extra.clone()],
+        ..Session::default()
+    });
+    state.save_to(&state_path).unwrap();
+
+    let template = crate::winc::Template {
+        config_path: None,
+        state_path: Some(state_path.clone()),
+        backup_root: None,
+        themes: Arc::new(Themes::built_in()),
+    };
+    let mut winc = Winc::new(None, Some(template));
+    let local = winc.add_detached(blank_app(false));
+    winc.settle_for_test();
+    let target = |path: &Path| crate::cli::Target::path(path.to_path_buf());
+
+    // 打开过、此刻没有窗口开着：新开一个窗口打开那个工作区，文件开在其中。
+    assert_eq!(
+        winc.window_for_test(&[target(&inner.join("main.rs"))]),
+        Err(NewWindow::Home(inner.clone())),
+        "最里面的工作区"
+    );
+    assert_eq!(
+        winc.window_for_test(&[target(&extra.join("a.txt"))]),
+        Err(NewWindow::Home(outer.clone())),
+        "附加目录属于它所在的工作区"
+    );
+    assert_eq!(
+        NewWindow::Home(inner.clone()).parts(),
+        (Some(inner.clone()), false),
+        "用工作区自己记下的大小和位置，不相对当前窗口错开"
+    );
+
+    // 不在任何打开过的工作区里：交给本机窗口，不打开任何工作区。
+    let elsewhere = PathBuf::from("/elsewhere/x.txt");
+    assert_eq!(winc.window_for_test(&[target(&elsewhere)]), Ok(local));
+    assert!(winc.app(local).editor.root().is_none());
+
+    // 工作区开着时仍切到它的窗口。
+    let opened = winc.add_detached(app_with(&inner.join("main.rs"), false));
+    winc.settle_for_test();
+    assert_eq!(
+        winc.window_for_test(&[target(&inner.join("main.rs"))]),
+        Ok(opened)
+    );
+
+    let _ = std::fs::remove_dir_all(&outer);
+    let _ = std::fs::remove_dir_all(&extra);
+    let _ = std::fs::remove_file(&state_path);
+}
+
+/// 现场不设上限：最早记下的现场排在最后也仍是候选；`last` 和 `others` 里没有现场的目录不是。
+#[test]
+fn launch_home_looks_at_every_session() {
+    let outer = search_folder("launch-home-sessions");
+    let mut state = State::default();
+    state.set_session(Session {
+        folder: outer.clone(),
+        ..Session::default()
+    });
+    for i in 0..winc_config::MAX_SESSIONS {
+        state.set_session(Session {
+            folder: PathBuf::from(format!("/elsewhere/p{i}")),
+            ..Session::default()
+        });
+    }
+    let home = |state: &State, path: PathBuf| {
+        let targets = vec![crate::cli::Target::path(path)];
+        crate::launch_home(
+            state,
+            &crate::cli::Args {
+                targets,
+                ..Default::default()
+            },
+        )
+    };
+    assert_eq!(home(&state, outer.join("src/main.rs")), Some(outer.clone()));
+    assert_eq!(
+        home(&state, PathBuf::from("/elsewhere/p0/a.txt")),
+        Some(PathBuf::from("/elsewhere/p0"))
+    );
+
+    // 丢掉现场后，即使记在 `last` 和 `others` 里也不再是候选。
+    state.sessions.clear();
+    state.last = Some(outer.clone());
+    state.others = vec![outer.clone()];
+    assert_eq!(home(&state, outer.join("src/main.rs")), None);
+    let _ = std::fs::remove_dir_all(&outer);
 }
 
 #[test]

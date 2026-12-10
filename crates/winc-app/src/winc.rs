@@ -384,6 +384,28 @@ pub struct Template {
     pub(crate) themes: Arc<Themes>,
 }
 
+/// [`Winc::window_for`] 没有找到现成的窗口时要新建的窗口：打开的目录，以及窗口如何摆放。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum NewWindow {
+    /// 不打开目录，停在开始页上；窗口相对当前窗口错开。
+    Blank,
+    /// 打开目录；窗口相对当前窗口错开。
+    Folder(PathBuf),
+    /// 打开目录；窗口用该目录记下的大小和位置（见 `Session::window`），不相对当前窗口错开。
+    Home(PathBuf),
+}
+
+impl NewWindow {
+    /// 新建这个窗口时要打开的目录，以及是否相对当前窗口错开（见 [`Winc::new_window`]）。
+    pub(crate) fn parts(self) -> (Option<PathBuf>, bool) {
+        match self {
+            NewWindow::Blank => (None, true),
+            NewWindow::Folder(folder) => (Some(folder), true),
+            NewWindow::Home(folder) => (Some(folder), false),
+        }
+    }
+}
+
 /// 一个窗口和本层为它记下的东西。
 struct Slot {
     key: WindowKey,
@@ -964,9 +986,11 @@ impl Winc {
         let chosen: Vec<Target> = targets.iter().cloned().chain(rights).collect();
         let key = match self.window_for(&chosen) {
             Ok(key) => key,
-            Err(folder) => {
-                self.new_window(event_loop, folder, token.take(), true);
-                self.active_key()?
+            Err(new) => {
+                let (folder, cascade) = new.parts();
+                // 不能新建窗口（临时打开、测量）时退回当前窗口，与此前相同。
+                let key = self.new_window(event_loop, folder, token.take(), cascade);
+                key.or_else(|| self.active_key())?
             }
         };
         self.activate(key);
@@ -1007,14 +1031,15 @@ impl Winc {
         }
     }
 
-    /// 选出打开 `targets` 的窗口；返回 `Err(目录)` 时由调用方新建窗口，在其中打开该目录。
+    /// 选出打开 `targets` 的窗口；返回 `Err(新建的窗口)` 时由调用方新建（见 [`NewWindow`]）。
     ///
     /// - 有目录：开着它的窗口；没有时用停在开始页上的空窗口，在其中打开目录。
-    /// - 只有本机的文件：开着其所在目录的窗口，其次是本机窗口（见 [`Self::local_window`]），
-    ///   不打开文件所在的目录；没有本机窗口时返回 `Err(None)`。
+    /// - 只有本机的文件：开着其所在目录的窗口；其次是打开过、此刻没有窗口开着的工作区中包含它的
+    ///   那一个，为此新开一个窗口打开那个工作区（用记下的大小和位置），文件开在其中；其次是本机
+    ///   窗口（见 [`Self::local_window`]），不打开文件所在的目录；没有本机窗口时新建一个空窗口。
     /// - 只有远端主机上的文件：开着其所在目录的窗口，其次是当前窗口。
     /// - 没有目标：当前窗口。
-    fn window_for(&mut self, targets: &[Target]) -> Result<WindowKey, Option<PathBuf>> {
+    fn window_for(&mut self, targets: &[Target]) -> Result<WindowKey, NewWindow> {
         use crate::app::workspace::project::{is_project, project_folders};
         // 项目文件与目录一样独占窗口，按其第一个目录查找窗口。
         let opens_folder = |path: &Path| winc_backend::fs::is_dir(path) || is_project(path);
@@ -1035,8 +1060,14 @@ impl Winc {
             .as_deref()
             .filter(|file| !winc_backend::is_remote(file));
         if let (None, Some(file)) = (&folder, local) {
-            let inside = self.shared.window_containing(file);
-            return inside.or_else(|| self.local_window()).ok_or(None);
+            if let Some(key) = self.shared.window_containing(file) {
+                return Ok(key);
+            }
+            // 打开过、此刻没有窗口开着的工作区：新开一个窗口打开它，而不是把文件塞进别的窗口。
+            if let Some(home) = self.known_home(file) {
+                return Err(NewWindow::Home(home));
+            }
+            return self.local_window().ok_or(NewWindow::Blank);
         }
         let key = match (&folder, &file) {
             (Some(folder), _) => self.shared.window_with(&root(folder), None),
@@ -1047,12 +1078,21 @@ impl Winc {
             return Ok(key);
         }
         let Some(key) = self.blank_window() else {
-            return Err(folder);
+            return Err(folder.map_or(NewWindow::Blank, NewWindow::Folder));
         };
         if let (Some(folder), Some(app)) = (&folder, self.by_key(key)) {
             app.open_folder_now(folder);
         }
         Ok(key)
+    }
+
+    /// 状态文件里打开过、此刻没有窗口开着的工作区中包含文件 `file` 的那一个（见
+    /// [`crate::session_around`]）；不能新建窗口（临时打开、测量）或没有状态文件时返回 `None`。
+    fn known_home(&self, file: &Path) -> Option<PathBuf> {
+        let path = self.template.as_ref()?.state_path.as_deref()?;
+        // 其他窗口提交的修改先写完，读到的才是最新的现场。
+        winc_config::state_writer::flush();
+        crate::session_around(&State::load_from(path), file)
     }
 
     /// 本机的窗口（不是 [`App::is_remote_window`]），当前窗口优先，其次是最近成为当前窗口的；

@@ -204,19 +204,22 @@ fn draw_start(app: &mut App, frame: &mut Frame<'_>, rise: f32) {
     let file_parents = crate::app::parents(&app.state.recent_files);
     for (entry, index) in rows {
         let row = Rect::new(x, y, w, ROW);
-        let (open, forget, parent) = match entry {
+        let (open, forget, discard, parent) = match entry {
             Recent::Folder(_) => (
                 StartAction::Recent(index),
                 StartAction::Forget(index),
+                Some(StartAction::ForgetProject(index)),
                 &parents[index],
             ),
             Recent::File(_) => (
                 StartAction::RecentFile(index),
                 StartAction::ForgetFile(index),
+                None,
                 &file_parents[index],
             ),
         };
-        let hovered = matches!(app.pointer.hover, Hover::Start(a) if a == open || a == forget);
+        let hovered = matches!(app.pointer.hover, Hover::Start(a)
+            if a == open || a == forget || Some(a) == discard);
         draw_row_bg(app, frame, row, open);
 
         let cy = icon_center_y(app, row, app.fonts.ui);
@@ -245,9 +248,16 @@ fn draw_start(app: &mut App, frame: &mut Frame<'_>, rise: f32) {
             BUTTON_SMALL,
             BUTTON_SMALL,
         );
+        // 「忘掉这个项目」在 ✕ 左侧，同样只在悬停时显示、位置始终预留，各行的名称和路径因此对齐。
+        let discard_rect = Rect::new(
+            close.x - crate::theme::BUTTON_GAP - BUTTON_SMALL,
+            close.y,
+            BUTTON_SMALL,
+            BUTTON_SMALL,
+        );
         // 项目文件名称后加淡色标注，样式同侧栏的「未保存」。
         let tag_w = tag.map_or(0.0, |tag| 6.0 + frame.measure(Font::ui(app.fonts.ui), tag));
-        let width = close.x - 8.0 - (row.x + 36.0);
+        let width = discard_rect.x - 8.0 - (row.x + 36.0);
         let parent_w = recent_parent_space(frame, parent, app.fonts.ui_small, width);
         let room = (width - tag_w - parent_w).max(0.0);
         let name = ellipsize(frame, &name, app.fonts.ui, room);
@@ -258,7 +268,7 @@ fn draw_start(app: &mut App, frame: &mut Frame<'_>, rise: f32) {
 
         // 名称之后是淡色的上级目录（用户主目录缩写为 `~`），放不下时截短，同名目录保留区分
         // 彼此的部分（见 `fit_parent`）。
-        let room = close.x - 8.0 - (end + 10.0);
+        let room = discard_rect.x - 8.0 - (end + 10.0);
         if !parent.text.is_empty() && room > 40.0 {
             let parent = fit_parent(frame, parent, app.fonts.ui_small, room);
             ui_text_small(frame, app, end + 10.0, row, &parent, p.text_dim, editor);
@@ -274,10 +284,24 @@ fn draw_start(app: &mut App, frame: &mut Frame<'_>, rise: f32) {
                 false,
             );
             icons::close(frame, center(close), 6.5, p.text_muted, editor);
+            if let Some(discard) = discard {
+                draw_button(
+                    frame,
+                    p,
+                    discard_rect,
+                    editor,
+                    app.pointer.hover == Hover::Start(discard),
+                    false,
+                );
+                icons::trash(frame, center(discard_rect), p.text_muted, editor);
+            }
         }
 
-        // ✕ 的命中区域排在整行之前：二者都包含鼠标时，先匹配到的是 ✕。
+        // ✕ 和「忘掉这个项目」的命中区域排在整行之前：都包含鼠标时，先匹配到的是它们。
         app.hits.start.push((close, forget));
+        if let Some(discard) = discard {
+            app.hits.start.push((discard_rect, discard));
+        }
         app.hits.start.push((row, open));
         y += ROW;
     }
@@ -332,9 +356,20 @@ fn recent_rows(state: &winc_config::State, limit: usize) -> Vec<(Recent<'_>, usi
     rows
 }
 
-/// 返回最近列表悬停行的位置和完整路径。
+/// 返回最近列表悬停行的位置和完整路径；悬停在行尾的按钮上时返回该按钮的说明。
 pub(super) fn recent_tooltip(app: &App) -> Option<(Rect, String)> {
+    // 两个按钮的区别写在提示里：✕ 只移除列表项，垃圾桶连同现场一起丢弃。
+    let button = |action: StartAction, label: &str| {
+        let rect = app.hits.start.iter().find(|(_, hit)| *hit == action)?.0;
+        Some((rect, label.to_owned()))
+    };
     match app.pointer.hover {
+        Hover::Start(action @ (StartAction::Forget(_) | StartAction::ForgetFile(_))) => {
+            button(action, t!("workspace-recent-remove"))
+        }
+        Hover::Start(action @ StartAction::ForgetProject(_)) => {
+            button(action, t!("workspace-recent-forget-project"))
+        }
         Hover::Start(
             action @ (crate::app::StartAction::Recent(_) | crate::app::StartAction::RecentFile(_)),
         ) => {
@@ -769,6 +804,7 @@ fn section_title(app: &App, frame: &mut Frame<'_>, text: &str, x: f32, y: f32, w
 fn draw_row_bg(app: &App, frame: &mut Frame<'_>, row: Rect, action: StartAction) {
     let hovered = match app.pointer.hover {
         Hover::Start(StartAction::Forget(i)) => action == StartAction::Recent(i),
+        Hover::Start(StartAction::ForgetProject(i)) => action == StartAction::Recent(i),
         Hover::Start(StartAction::ForgetFile(i)) => action == StartAction::RecentFile(i),
         Hover::Start(a) => a == action,
         _ => false,
@@ -799,6 +835,7 @@ fn action_icon(app: &App, frame: &mut Frame<'_>, action: StartAction, row: Rect)
         StartAction::Remote => icons::server(frame, (cx, cy), color, clip),
         StartAction::Recent(_)
         | StartAction::Forget(_)
+        | StartAction::ForgetProject(_)
         | StartAction::RecentFile(_)
         | StartAction::ForgetFile(_)
         | StartAction::ClearRecent

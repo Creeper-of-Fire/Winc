@@ -788,6 +788,58 @@ fn recent_folders_keep_their_own_badge_colors() {
     assert_eq!(parsed.len(), 3);
 }
 
+/// 现场不设上限：写回再读入后，超过 `MAX_SESSIONS` 的现场都在，顺序不变；类型不符的项照旧
+/// 被丢弃，其余仍然读入。
+#[test]
+fn sessions_beyond_the_other_window_limit_survive_a_round_trip() {
+    let mut state = State::default();
+    for i in 0..MAX_SESSIONS * 2 {
+        state.set_session(Session {
+            folder: PathBuf::from(format!("/p{i}")),
+            ..Session::default()
+        });
+    }
+    let read = State::parse(&state.to_json());
+    assert_eq!(read.sessions.len(), MAX_SESSIONS * 2);
+    assert_eq!(read.sessions[0].folder, PathBuf::from("/p19"));
+    assert!(read.session_for(Path::new("/p0")).is_some());
+
+    let text = r#"{"sessions": [{"folder": "/a"}, 1, {"folder": ""}, {"folder": "/b"}]}"#;
+    let read = State::parse(text);
+    let folders: Vec<_> = read.sessions.iter().map(|s| s.folder.clone()).collect();
+    assert_eq!(folders, [PathBuf::from("/a"), PathBuf::from("/b")]);
+}
+
+/// 忘掉一个项目：丢弃它的现场并从最近列表中移除，它是上次的目录时清空 `last`；只从最近列表
+/// 移除时现场保留。
+#[test]
+fn forgetting_a_project_drops_its_session_unlike_removing_it_from_the_list() {
+    let (a, b) = (Path::new("/a"), Path::new("/b"));
+    let mut state = State::default();
+    state.remember(a);
+    state.remember(b);
+    for folder in [a, b] {
+        state.set_session(Session {
+            folder: folder.to_path_buf(),
+            ..Session::default()
+        });
+    }
+    state.last = Some(a.to_path_buf());
+
+    // 从最近列表移除：现场保留，以后打开时仍可恢复。
+    state.remove_recent_folder(a);
+    assert_eq!(state.recent, [b]);
+    assert!(state.session_for(a).is_some());
+    assert_eq!(state.last.as_deref(), Some(a));
+
+    // 忘掉这个项目：现场一并丢弃。
+    state.forget(a);
+    assert_eq!(state.recent, [b]);
+    assert!(state.session_for(a).is_none());
+    assert_eq!(state.last, None);
+    assert!(state.session_for(b).is_some());
+}
+
 #[test]
 fn sessions_are_kept_per_folder() {
     let mut state = sample();
@@ -822,13 +874,15 @@ fn sessions_are_kept_per_folder() {
     assert_eq!(state.sessions[0].folder, PathBuf::from("/b"));
     assert!(state.session_for(Path::new("/b")).unwrap().tabs.is_empty());
 
+    // 现场不设上限：超过 `MAX_SESSIONS` 的也不丢弃，最新的在前。
     for i in 0..20 {
         state.set_session(Session {
             folder: PathBuf::from(format!("/p{i}")),
             ..Session::default()
         });
     }
-    assert_eq!(state.sessions.len(), MAX_SESSIONS);
+    assert_eq!(state.sessions.len(), 22);
+    assert_eq!(state.sessions[0].folder, PathBuf::from("/p19"));
 
     // 早先的现场没有 `languages`；路径或 id 为空、id 不是字符串的项被丢弃。
     let text = r#"{"sessions": [{"folder": "/a", "languages": {"/a/x": "rust", "": "go",

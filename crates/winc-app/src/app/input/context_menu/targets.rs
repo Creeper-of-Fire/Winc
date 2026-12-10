@@ -20,7 +20,9 @@ impl App {
                 return None;
             }
             match hit(&self.hits.start, x, y)? {
-                StartAction::Recent(i) | StartAction::Forget(i) => {
+                StartAction::Recent(i)
+                | StartAction::Forget(i)
+                | StartAction::ForgetProject(i) => {
                     Recent::Folder(self.state.recent.get(i)?)
                 }
                 StartAction::RecentFile(i) | StartAction::ForgetFile(i) => {

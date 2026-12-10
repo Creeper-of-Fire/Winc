@@ -631,4 +631,6 @@ workspace-recent-clear = Clear
 workspace-recent-clear-title = Clear Recent?
 workspace-recent-clear-detail = Only recent records will be removed. Files and folders on disk will stay as they are.
 workspace-recent-more = More…
+workspace-recent-remove = Remove from List (keeps its saved tabs)
+workspace-recent-forget-project = Forget Project (also discards its saved tabs)
 workspace-recent-remote = { $name } ({ $host })

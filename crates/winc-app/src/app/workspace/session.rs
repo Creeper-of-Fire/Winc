@@ -31,6 +31,8 @@ pub enum StartAction {
     MoreRecent,
     /// 从最近列表中移除一项（悬停时右端的 ✕），参数为列表下标（从 0 起）。
     Forget(usize),
+    /// 忘掉一个项目（悬停时 ✕ 左侧的垃圾桶）：丢弃它的现场并从最近列表中移除，参数为列表下标。
+    ForgetProject(usize),
     /// 「首次设置」：弹出「语言」菜单。
     Language,
     /// 「首次设置」：改用外观（跟随系统、浅色或深色）。
@@ -904,6 +906,11 @@ impl App {
             StartAction::Forget(index) => {
                 if let Some(folder) = self.state.recent.get(index).cloned() {
                     self.remove_recent(folder, true);
+                }
+            }
+            StartAction::ForgetProject(index) => {
+                if let Some(folder) = self.state.recent.get(index).cloned() {
+                    self.forget_project(folder);
                 }
             }
         }

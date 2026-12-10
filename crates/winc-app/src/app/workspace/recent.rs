@@ -126,6 +126,8 @@ pub enum RecentChange {
     Clear,
     /// 移除一个目录。
     Folder(PathBuf),
+    /// 忘掉一个项目：丢弃它的现场并从最近列表中移除。
+    ForgetProject(PathBuf),
     /// 移除一个文件。
     File(PathBuf),
     /// 把目录（`.0`）的别名改为 `.1`，空白时清除。
@@ -137,6 +139,7 @@ impl RecentChange {
         match self {
             Self::Clear => state.clear_recent(),
             Self::Folder(path) => state.remove_recent_folder(path),
+            Self::ForgetProject(path) => state.forget(path),
             Self::File(path) => state.forget_file(path),
             Self::Alias(path, name) => state.set_recent_alias(path, name),
         }
@@ -178,6 +181,12 @@ impl App {
         self.change_recent(change);
     }
 
+    /// 忘掉项目 `path`：丢弃它的现场并从最近列表中移除；只移除列表项、保留现场的是
+    /// [`Self::remove_recent`]。
+    pub(in crate::app) fn forget_project(&mut self, path: PathBuf) {
+        self.change_recent(RecentChange::ForgetProject(path));
+    }
+
     /// 执行对最近列表的修改 `change` 并写入状态文件，再转给其他窗口（见
     /// [`Self::receive_recent_change`]）。
     pub(super) fn change_recent(&mut self, change: RecentChange) {
@@ -203,7 +212,9 @@ impl App {
         match change {
             RecentChange::Clear => pending.clear(),
             RecentChange::File(file) => pending.retain(|(path, _)| path != file),
-            RecentChange::Folder(_) | RecentChange::Alias(..) => {}
+            RecentChange::Folder(_)
+            | RecentChange::ForgetProject(_)
+            | RecentChange::Alias(..) => {}
         }
     }
 

@@ -39,7 +39,7 @@ impl Winc {
     pub(crate) fn window_for_test(
         &mut self,
         targets: &[Target],
-    ) -> Result<WindowKey, Option<PathBuf>> {
+    ) -> Result<WindowKey, NewWindow> {
         self.window_for(targets)
     }
 
