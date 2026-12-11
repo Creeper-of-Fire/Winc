@@ -167,6 +167,16 @@ function Remove-RegKey {
     if ($null -ne $classes.OpenSubKey($Path)) { $classes.DeleteSubKeyTree($Path, $false) }
 }
 
+# 键里既没有值也没有子键时删除它，与安装器的 /ifempty 一样，不留空键。
+function Remove-EmptyKey {
+    param([string]$Path)
+    $key = $classes.OpenSubKey($Path)
+    if ($null -eq $key) { return }
+    $empty = ($key.GetValueNames().Count -eq 0 -and $key.GetSubKeyNames().Count -eq 0)
+    $key.Close()
+    if ($empty) { $classes.DeleteSubKey($Path, $false) }
+}
+
 # 用户在资源管理器里选定的默认程序优先于类型默认值，接管时必须先记下再删掉。
 function Get-UserChoice {
     param([string]$Extension)
@@ -242,6 +252,8 @@ if ($Restore) {
             $ext.DeleteValue('winc.' + $type.T, $false)
             $ext.Close()
         }
+        Remove-EmptyKey ('.' + $type.T + '\OpenWithProgids')
+        Remove-EmptyKey ('.' + $type.T)
     }
     Remove-RegKey 'Applications\winc.exe'
     Remove-RegKey 'winc'
@@ -251,6 +263,7 @@ if ($Restore) {
         $key = $classes.CreateSubKey('.winc-project')
         $key.DeleteValue('', $false)
         $key.Close()
+        Remove-EmptyKey '.winc-project'
     }
     foreach ($verb in @('*', 'Directory', 'Directory\Background')) {
         Remove-RegKey ($verb + '\shell\winc')
